@@ -102,8 +102,7 @@ import { ExercisePicker } from './ExercisePicker';
 import { ExerciseCapture } from './ExerciseCapture';
 import { EdgeSwipeBack } from './EdgeSwipeBack';
 import { footUndo, logLabel, logRank } from './salle-foot';
-import type { IndexItem } from './ExerciseIndex';
-import { exoCounts, exoState, logicalSetsDone, nextExerciseId, resumeWord } from './salle-progress';
+import { exoCounts, nextExerciseId, resumeWord } from './salle-progress';
 import { formatWeight } from './format';
 import { EmptyState, List, PrimaryButton, Row, ScreenHeader, SecondaryButton, SyncBanner, TextLink } from '../../ui';
 import { useGoToSurface, useSurfaceReturn } from '../../shell/navigation';
@@ -1327,16 +1326,6 @@ function CaptureBoard({
     [state.executionId],
   );
 
-  // L'index du haut et le bouton Sommaire : l'état de chaque exo de la séance.
-  const indexItems: IndexItem[] = session.exercises.map((ex) => {
-    const p = getProgress(state, ex.exerciseId);
-    return {
-      exerciseId: ex.exerciseId,
-      name: ex.name,
-      state: exoState(p, ex.prescription.sets.min),
-      fill: Math.min(1, logicalSetsDone(p) / Math.max(1, ex.prescription.sets.min)),
-    };
-  });
   // Exos faits, et passés à part : un exo passé n'est pas « fait ».
   const counts = exoCounts(session, state);
   const nextId = nextExerciseId(session, state, state.activeExerciseId);
@@ -1374,7 +1363,7 @@ function CaptureBoard({
           key={activeExercise.exerciseId}
           exercise={activeExercise}
           progress={getProgress(state, activeExercise.exerciseId)}
-          index={indexItems}
+          position={{ n: session.exercises.findIndex((e) => e.exerciseId === activeExercise.exerciseId) + 1, total: session.exercises.length }}
           next={nextEx ? { exerciseId: nextEx.exerciseId, name: nextEx.name, resume: resumeWord(getProgress(state, nextEx.exerciseId), nextEx.unilateral ?? false) } : null}
           done={counts.done}
           total={session.exercises.length}
@@ -1444,7 +1433,7 @@ const FOOT_LINK = 'flex h-11 min-w-0 items-center whitespace-nowrap px-2 text-[1
 function CapturePanel({
   exercise,
   progress,
-  index,
+  position,
   next,
   done,
   total,
@@ -1463,7 +1452,8 @@ function CapturePanel({
 }: {
   exercise: SessionExercise;
   progress: ExerciseProgress;
-  index: IndexItem[];
+  /** La place de l'exo dans la séance (« 1/4 » près du nom). */
+  position: { n: number; total: number };
   /** L'exo que propose « Exo suivant » et où il reprend, ou null. */
   next: { exerciseId: string; name: string; resume: string | null } | null;
   /** Exos faits (pas les passés), et leur total (bouton Sommaire). */
@@ -1565,11 +1555,10 @@ function CapturePanel({
       <ExerciseCapture
         exercise={exercise}
         progress={progress}
-        index={index}
+        position={position}
         next={next}
         datedNote={datedNote}
         historyEpoch={historyEpoch}
-        onPick={(id) => dispatch({ type: 'open-exercise', exerciseId: id })}
         onNext={() => next && dispatch({ type: 'open-exercise', exerciseId: next.exerciseId })}
         onSommaire={backToSommaire}
         onDraftChange={setDraft}
@@ -1611,20 +1600,26 @@ function CapturePanel({
 
       {/* Pied léger, collé en bas (`sticky`, fond plein, encoche comprise ;
           jamais `position: fixed`), variante A4 du 25/11. Rangée du haut, trois
-          liens soulignés à place fixe : « ‹ Sommaire » et la progression à
-          gauche, « Annuler » au milieu, « Exo suivant › » (ou « Terminer ›») à
-          droite. Rangée du bas : Logger, le seul bloc plein, le geste répété,
-          toujours au même endroit, sans enfoncement. Rien ne change de place
-          quand le minimum du plan est atteint (décision du 23/11). */}
+          liens soulignés : « ‹ Sommaire » et la progression à gauche, « Annuler »
+          entre les deux, « Exo suivant › » (ou « Terminer ›») à droite ; l'espace
+          libre se partage à parts égales entre eux (D1g du 29/11 : centré dans
+          une grille, « Annuler » touchait « 0/4 » à 320 px). Sous 360 px,
+          « Annuler » perd sa marge intérieure (cible de 56 px de large). Une
+          alarme à gauche (stockage plein, refus) se rogne plutôt que de pousser
+          les autres liens. Rangée du bas : Logger, le seul bloc plein, le geste
+          répété, toujours au même endroit, sans enfoncement ; il dit la série
+          (« Logger la série 2 »), les valeurs sont sur l'instrument et dans le nom
+          lu. Rien ne change de place quand le minimum du plan est atteint
+          (décision du 23/11). */}
       <div className="sticky bottom-0 z-10 mt-auto bg-bg px-5 pb-[calc(0.75rem+var(--safe-bottom))] pt-1 [@media(max-height:700px)]:pb-[calc(0.5rem+var(--safe-bottom))]">
-        <div className="mb-1 grid h-11 grid-cols-[1fr_auto_1fr] items-center gap-1">
+        <div className="mb-1 flex h-11 items-center justify-between">
           <button
             type="button"
             onClick={backToSommaire}
             aria-label={`Sommaire de la séance, ${done} exo${done > 1 ? 's' : ''} fait${done > 1 ? 's' : ''} sur ${total}${
               detail.alarm ? `, ${detail.text}` : ''
             }`}
-            className={`${FOOT_LINK} -ml-2 justify-self-start`}
+            className={`${FOOT_LINK} -ml-2 ${detail.alarm ? '' : 'flex-none'}`}
           >
             <span className="underline decoration-1 underline-offset-4">‹ Sommaire</span>
             {/* La progression, toujours (sommaire-detail.ts) ; une alarme (stockage
@@ -1641,7 +1636,7 @@ function CapturePanel({
                 setAnnounce(`${undoWhat.aria.replace('Annuler', 'Annulé :')}.`);
               }}
               aria-label={undoWhat.aria}
-              className={`${FOOT_LINK} justify-self-center text-[15px] text-muted underline decoration-1 underline-offset-4`}
+              className={`${FOOT_LINK} flex-none text-[15px] text-muted underline decoration-1 underline-offset-4 [@media(max-width:359px)]:px-0`}
             >
               Annuler
             </button>
@@ -1653,7 +1648,7 @@ function CapturePanel({
               type="button"
               onClick={() => dispatch({ type: 'open-exercise', exerciseId: next.exerciseId })}
               aria-label={`Exo suivant, ${next.name}${next.resume ? `, reprise ${next.resume}` : ''}`}
-              className={`${FOOT_LINK} -mr-2 justify-self-end underline decoration-1 underline-offset-4`}
+              className={`${FOOT_LINK} -mr-2 flex-none underline decoration-1 underline-offset-4`}
             >
               Exo suivant ›
             </button>
@@ -1662,7 +1657,7 @@ function CapturePanel({
               type="button"
               onClick={onFinish}
               aria-label="Terminer la séance"
-              className={`${FOOT_LINK} -mr-2 justify-self-end underline decoration-1 underline-offset-4`}
+              className={`${FOOT_LINK} -mr-2 flex-none underline decoration-1 underline-offset-4`}
             >
               Terminer ›
             </button>
@@ -1671,14 +1666,13 @@ function CapturePanel({
           )}
         </div>
         <PrimaryButton
-          over={label}
           ariaLabel={`${label}, ${values}`}
           press={false}
           disabled={!draft}
           onClick={() => draft && logSet(draft)}
           className="w-full [@media(max-height:800px)]:h-12"
         >
-          <span className="tnum">{values}</span>
+          {label}
         </PrimaryButton>
       </div>
     </EdgeSwipeBack>
