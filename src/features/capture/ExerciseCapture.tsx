@@ -554,8 +554,8 @@ export function ExerciseCapture({
           <dl className={`${unilateral && currentSide ? 'mt-2' : ''} grid grid-cols-2`}>
             {tight ? (
               // Écran très bas : la position du brouillon monte sur la ligne de
-              // la valeur, au format de la bande ; sinon la rangée RIR passe
-              // sous le pied à 320 × 568.
+              // la valeur, au format de la bande (le Record sans son mot
+              // « e1RM ») ; sinon la rangée RIR passe sous le pied à 320 × 568.
               <>
                 <Marker term="Dernière fois">
                   {score.last.kind === 'set' ? (
@@ -566,7 +566,12 @@ export function ExerciseCapture({
                 </Marker>
                 <Marker term="Record" right>
                   {score.record.kind === 'record' ? (
-                    <InlineValue text={`${score.record.label} ${score.record.value}`} standing={score.record.standing} />
+                    <InlineValue
+                      // « e1RM » ne tient pas avec la position : la valeur seule,
+                      // « r. eff. » à 0 kg.
+                      text={score.record.label === 'e1RM' ? score.record.value : `${score.record.value} r. eff.`}
+                      standing={score.record.standing}
+                    />
                   ) : (
                     <Absent>{score.record.word}</Absent>
                   )}
