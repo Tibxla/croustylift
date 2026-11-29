@@ -46,7 +46,12 @@
 // déborde de 4 px à gauche de la case, sans rien pousser, et s'arrête au plus
 // 3 px avant la fin de la case. Il reste donc au moins 3 px entre elle et le
 // texte de chaque voisine, valeur rognée comprise. Avant le 25/11 au soir, elle
-// remplissait la case jusqu'au bord droit et touchait la case suivante. Une case
+// remplissait la case jusqu'au bord droit et touchait la case suivante. Bande
+// ÉTALÉE (retour du 29/11 : « 1 D » paraissait plus étroite que « 1 G ») : la
+// pastille prend toute sa colonne, de 4 px avant la case à 4 px avant sa fin,
+// et son trait épais court exactement comme le trait d'une case loggée (du
+// début de la case à 8 px de sa fin) : toutes les cases ont la même largeur
+// visible. Bande qui défile : la pastille épouse son contenu, comme ci-dessus. Une case
 // loggée se touche : elle ouvre la feuille de correction de CETTE ligne
 // (SetEditSheet), visée par son id. Sa valeur est soulignée d'un filet gris
 // (« ça se touche ») ; une case à faire ne se touche pas, une série sans id (cache
@@ -222,9 +227,18 @@ export function SetBand({
                 {body}
               </button>
             ) : c.state === 'current' ? (
-              // Jeu de 4 px de chaque côté ; largeur plafonnée à la case + 1 px,
-              // soit un bord droit 3 px avant la fin de la case.
-              <div className="relative -ml-1 w-fit max-w-[calc(100%+1px)] rounded-cell bg-surface px-1 pb-1.5">
+              // Jeu de 4 px de chaque côté. Bande qui défile : largeur plafonnée à
+              // la case + 1 px, soit un bord droit 3 px avant la fin de la case ;
+              // étalée : toute la colonne, bord droit 4 px avant sa fin.
+              <div
+                className={`relative -ml-1 rounded-cell bg-surface px-1 pb-1.5 ${
+                  fit === 'spread'
+                    ? 'w-full'
+                    : fit === 'spread-wide'
+                      ? 'w-fit max-w-[calc(100%+1px)] min-[360px]:w-full min-[360px]:max-w-none'
+                      : 'w-fit max-w-[calc(100%+1px)]'
+                }`}
+              >
                 {body}
                 <span aria-hidden className="pointer-events-none absolute inset-x-1 bottom-0 h-[3px] rounded-[2px] bg-ink" />
               </div>

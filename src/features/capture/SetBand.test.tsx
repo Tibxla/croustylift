@@ -84,6 +84,31 @@ describe('SetBand', () => {
     expect(html).not.toContain('max-width:359px)]:hidden');
   });
 
+  it('bande étalée : la pastille de la case en cours prend toute sa colonne, comme le trait des autres', () => {
+    const pill = (html: string) => (/<div class="([^"]*rounded-cell bg-surface[^"]*)"/.exec(html)?.[1] ?? '').split(' ');
+    // Deux séries, la 2ᵉ en cours (à la fin) ; une série, la 1ʳᵉ en cours (au début).
+    for (const html of [render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 2), render([], false, null, 1)]) {
+      expect(pill(html)).toContain('w-full');
+      expect(pill(html)).not.toContain('w-fit');
+    }
+    // Unilatéral à une série, droite en cours après la gauche faite.
+    const uni = render([{ order: 1, weightKg: 22.5, reps: 10, rir: 2, side: 'left' }], true, 'right', 1);
+    expect(pill(uni)).toContain('w-full');
+  });
+
+  it('trois cases : pastille pleine colonne dès 360 px, ajustée à son contenu en dessous (cases fixes)', () => {
+    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 3);
+    const cls = (/<div class="([^"]*rounded-cell bg-surface[^"]*)"/.exec(html)?.[1] ?? '').split(' ');
+    expect(cls).toEqual(expect.arrayContaining(['w-fit', 'min-[360px]:w-full']));
+  });
+
+  it('quatre cases et plus (la bande défile) : la pastille épouse son contenu, comme avant', () => {
+    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 4);
+    const cls = (/<div class="([^"]*rounded-cell bg-surface[^"]*)"/.exec(html)?.[1] ?? '').split(' ');
+    expect(cls).toContain('w-fit');
+    expect(cls.some((c) => c.includes('w-full'))).toBe(false);
+  });
+
   it('quatre cases : largeur fixe, sans étalement, poids en quatre chiffres seulement', () => {
     const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 4);
     expect(html).not.toContain('171,25×');
