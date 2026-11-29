@@ -8,11 +8,17 @@
 // unilatéral, l'en-tête « 6 G » ne garde que le signe du statut (le mot ne tient
 // pas à 375 px) : le mot est dans le nom lu, comme dans l'ancienne bande.
 //
+// POIDS ENTIER (29/11, set-band.ts) : chaque case écrit le poids en entier
+// (« 171,25 ») quand sa ligne tient dans la case, en quatre chiffres sinon. La
+// ligne entière est mesurée sur une copie invisible, dans un effet de mise en
+// page : le choix est fait avant que l'écran soit peint, et refait quand la
+// bande change de largeur (`flushSync`, sans image intermédiaire).
+//
 // Quatre cases entières dès 360 px d'écran, trois en dessous : jamais de case
 // coupée au repos. Moins de cases que de colonnes (une ou deux, ou trois dès
 // 360 px) : elles s'étalent sur toute la largeur, retrait de 20 px des deux
-// côtés, et le poids s'écrit en entier (`bandFit`, set-band.ts). Le reste de ce
-// commentaire décrit la bande à quatre cases et plus. La bande a 20 px de retrait à gauche (le premier numéro
+// côtés (`bandFit`, set-band.ts). Le reste de ce paragraphe décrit la bande à
+// quatre cases et plus. La bande a 20 px de retrait à gauche (le premier numéro
 // s'aligne sur les titres), et à droite dès 380 px d'écran (la case suivante
 // dépasse alors dans ce retrait : on voit que la bande glisse). Sous 380 px,
 // aucun retrait à droite : la quatrième case finit au bord de l'écran, ses
@@ -46,17 +52,27 @@
 // (« ça se touche ») ; une case à faire ne se touche pas, une série sans id (cache
 // d'ancien format) non plus. Pressée, la case prend le fond des filets, sans
 // enfoncement. Annuler la dernière série reste dans le pied.
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { PerformedSet } from '../../domain/types';
 import { Sign, TONE } from '../../ui';
 import { badgeStatus, type SetBadge } from './set-badges';
-import { bandCellName, bandFirstShown, bandFit, bandParts, type BandCell } from './set-band';
+import { bandCellName, bandFirstShown, bandFit, bandParts, bandWholeFits, type BandCell } from './set-band';
 
 type Draft = Pick<PerformedSet, 'weightKg' | 'reps' | 'rir'>;
 
-/** Fin du texte d'une case : 7 px avant son bord droit, le jeu de la pastille
- *  (4 px) et l'écart minimal avec elle (3 px). */
+/** Fin du texte d'une case : `BAND_TEXT_END` px (set-band.ts) avant son bord
+ *  droit, en classe littérale pour Tailwind. */
 const TEXT_END = 'pr-[7px]';
+
+/** La ligne de valeur d'une case : mêmes classes de texte pour la case et pour
+ *  la copie qui la mesure. */
+const VALUE_TEXT = 'tnum text-[13px] font-medium leading-5 tracking-[-0.01em] [@media(max-width:359px)]:text-[14px]';
+
+/** Les valeurs d'une case : sa série, ou le brouillon pour la case en cours. */
+function cellValues(c: BandCell, draft: Draft): Draft | null {
+  return c.set ?? (c.state === 'current' ? draft : null);
+}
 
 export function SetBand({
   cells,
@@ -76,6 +92,52 @@ export function SetBand({
   const band = useRef<HTMLOListElement>(null);
   const current = cells.findIndex((c) => c.state === 'current');
   const fit = bandFit(cells.length);
+
+  // Cases qui écrivent le poids en entier (par `key`). Avant la mesure : les
+  // cases étalées de une ou deux colonnes, où il tient toujours.
+  const [whole, setWhole] = useState<ReadonlySet<string>>(
+    () => new Set(fit === 'spread' ? cells.filter((c) => cellValues(c, draft)).map((c) => c.key) : []),
+  );
+  const probeLoad = useRef<HTMLSpanElement>(null);
+  const probeRir = useRef<HTMLSpanElement>(null);
+  const valuesKey = cells
+    .map((c) => {
+      const v = cellValues(c, draft);
+      return `${c.key}=${v ? `${v.weightKg}/${v.reps}/${v.rir}` : ''}`;
+    })
+    .join(',');
+  useLayoutEffect(() => {
+    const el = band.current;
+    const load = probeLoad.current;
+    const rir = probeRir.current;
+    if (!el || !load || !rir) return;
+    const measure = () => {
+      const next = new Set<string>();
+      cells.forEach((c, i) => {
+        const values = cellValues(c, draft);
+        const li = el.children[i] as HTMLElement | undefined;
+        if (!values || !li) return;
+        const entire = bandParts(values, { fullWeight: true });
+        if (entire.load === bandParts(values).load) return;
+        load.textContent = entire.load;
+        rir.textContent = `\u2009${entire.rir}`;
+        const width = (load.parentElement as HTMLElement).getBoundingClientRect().width;
+        if (bandWholeFits(width, li.clientWidth)) next.add(c.key);
+      });
+      setWhole((prev) => {
+        if (prev.size === next.size && [...next].every((k) => prev.has(k))) return prev;
+        return next;
+      });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => flushSync(measure));
+    ro.observe(el);
+    return () => ro.disconnect();
+    // `valuesKey` résume les cases et leurs valeurs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valuesKey, fit]);
+
   useLayoutEffect(() => {
     const el = band.current;
     // Étalée, la bande tient entière : rien à recadrer (sous 360 px, trois cases
@@ -96,6 +158,7 @@ export function SetBand({
   }, [current, cells.length, unilateral, fit]);
 
   return (
+    <>
     <ol
       ref={band}
       className={`relative flex overflow-x-auto pl-5 ${fit === 'spread' ? 'pr-5' : fit === 'spread-wide' ? 'min-[360px]:pr-5' : 'min-[380px]:pr-5'}`}
@@ -106,21 +169,8 @@ export function SetBand({
         const st = c.state === 'logged' ? badgeStatus(badges[c.index] ?? null) : null;
         const name = bandCellName(c, badges, draft);
         const values = c.set ?? (c.state === 'current' ? draft : null);
-        const parts = values ? bandParts(values) : null;
-        // Poids entier dans une case étalée ; à trois cases, sous 360 px
-        // seulement en quatre chiffres (les deux écrits, l'écran choisit).
-        const whole = values && fit !== 'scroll' ? bandParts(values, { fullWeight: true }).load : null;
-        const load =
-          !parts || whole === null || whole === parts.load ? (
-            parts?.load
-          ) : fit === 'spread' ? (
-            whole
-          ) : (
-            <>
-              <span className="[@media(max-width:359px)]:hidden">{whole}</span>
-              <span className="hidden [@media(max-width:359px)]:inline">{parts.load}</span>
-            </>
-          );
+        // Le poids entier quand il tient dans la case (mesuré), quatre chiffres sinon.
+        const parts = values ? bandParts(values, { fullWeight: whole.has(c.key) }) : null;
         const body = (
           <>
             <span aria-hidden className="flex h-[18px] items-center gap-1 overflow-hidden whitespace-nowrap text-[13px] leading-[18px]">
@@ -134,13 +184,13 @@ export function SetBand({
             </span>
             <span
               aria-hidden
-              className={`tnum -mb-0.5 mt-0.5 block overflow-hidden text-ellipsis whitespace-nowrap pb-0.5 text-[13px] font-medium leading-5 tracking-[-0.01em] [@media(max-width:359px)]:text-[14px] ${
+              className={`-mb-0.5 mt-0.5 block overflow-hidden text-ellipsis whitespace-nowrap pb-0.5 ${VALUE_TEXT} ${
                 c.state === 'logged' ? 'text-ink' : c.state === 'current' ? 'text-muted' : 'text-faint'
               }`}
             >
               {parts ? (
                 <span className={c.id ? 'underline decoration-dim decoration-1 underline-offset-[4px]' : ''}>
-                  {load}
+                  {parts.load}
                   <span className={`font-normal ${c.state === 'logged' ? 'text-muted' : ''}`}>{'\u2009'}{parts.rir}</span>
                 </span>
               ) : (
@@ -193,5 +243,11 @@ export function SetBand({
         );
       })}
     </ol>
+    {/* Copie invisible, hors du flux : la largeur de la ligne au poids entier. */}
+    <span aria-hidden className={`pointer-events-none invisible fixed -left-[9999px] top-0 whitespace-nowrap ${VALUE_TEXT}`}>
+      <span ref={probeLoad} />
+      <span ref={probeRir} className="font-normal" />
+    </span>
+    </>
   );
 }

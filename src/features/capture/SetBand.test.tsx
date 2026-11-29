@@ -78,10 +78,10 @@ describe('SetBand', () => {
     for (const li of items) expect(li).toContain('flex-1');
   });
 
-  it('trois cases : poids entier dès 360 px, en quatre chiffres en dessous (les deux écrits, l’écran choisit)', () => {
+  it('trois cases : avant la mesure, le poids en quatre chiffres (la mesure dans la case décide du poids entier)', () => {
     const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 3);
-    expect(html).toMatch(/<span class="[^"]*max-width:359px\)\]:hidden[^"]*">171,25×8<\/span>/);
-    expect(html).toMatch(/<span class="hidden [^"]*max-width:359px\)\]:inline[^"]*">171,2×8<\/span>/);
+    expect(html).toMatch(/>171,2×8<span[^>]*>\u2009R1</);
+    expect(html).not.toContain('max-width:359px)]:hidden');
   });
 
   it('quatre cases : largeur fixe, sans étalement, poids en quatre chiffres seulement', () => {

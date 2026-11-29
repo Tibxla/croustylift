@@ -3,7 +3,7 @@
 // chiffres au plus, RIR).
 import { describe, expect, it } from 'vitest';
 import type { PerformedSet } from '../../domain/types';
-import { BAND_DIGITS, bandCells, bandFirstShown, bandFit, bandName, bandParts, bandValue, bandWeight } from './set-band';
+import { BAND_DIGITS, BAND_TEXT_END, bandCells, bandFirstShown, bandFit, bandName, bandParts, bandValue, bandWeight, bandWholeFits } from './set-band';
 
 describe('bandWeight : quatre chiffres au plus, décimales tronquées au-delà', () => {
   it('la limite est de quatre chiffres', () => {
@@ -60,6 +60,22 @@ describe('bandParts : la charge et le RIR, écrits en deux teintes', () => {
     expect(bandParts({ weightKg: 171.25, reps: 8, rir: 1 }, { fullWeight: true })).toEqual({ load: '171,25×8', rir: 'R1' });
     expect(bandParts({ weightKg: 22.125, reps: 10, rir: 2 }, { fullWeight: true })).toEqual({ load: '22,13×10', rir: 'R2' });
     expect(bandParts({ weightKg: 100, reps: 5, rir: 0 }, { fullWeight: true })).toEqual({ load: '100×5', rir: 'R0' });
+  });
+});
+
+describe('bandWholeFits : le poids entier quand sa ligne tient dans la case', () => {
+  it('la ligne doit s’arrêter 7 px avant la fin de la case (jeu de la pastille et écart)', () => {
+    expect(BAND_TEXT_END).toBe(7);
+    expect(bandWholeFits(81, 88)).toBe(true);
+    expect(bandWholeFits(81.5, 88)).toBe(false);
+  });
+
+  it('case étalée (deux cases à 320 px, 140 px) : « 171,25×12 R10 » tient', () => {
+    expect(bandWholeFits(95, 140)).toBe(true);
+  });
+
+  it('une case sans largeur (pas encore mesurée) ne prend jamais le poids entier', () => {
+    expect(bandWholeFits(10, 0)).toBe(false);
   });
 });
 

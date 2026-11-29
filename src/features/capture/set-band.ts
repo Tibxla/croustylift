@@ -26,14 +26,17 @@
 // LES CASES S'ÉTALENT QUAND ELLES TIENNENT TOUTES (retour de l'utilisateur du
 // 29/11 : « 1 G » et « 1 D » calées à gauche laissaient la moitié de la ligne
 // vide). La bande montre quatre cases entières, trois sous 360 px. Avec moins de
-// cases que de colonnes, elles se partagent toute la largeur (`bandFit`) et le
-// poids s'écrit EN ENTIER (« 171,25 », pas « 171,2 ») : une case étalée fait
-// 140 px au moins (deux cases à 320 px), 106 à trois cases dès 360 px, assez
-// pour « 171,25×12 R10 ». Trois cases sous 360 px remplissent déjà leurs trois
-// colonnes : largeur et troncature d'avant. À quatre cases et plus, rien ne
-// change : largeur fixe, la bande défile. Un exo prévu à deux séries qui en
-// gagne une troisième reste étalé ; à trois prévues, la quatrième repasse en
-// cases fixes et poids en quatre chiffres.
+// cases que de colonnes, elles se partagent toute la largeur (`bandFit`) ;
+// trois cases sous 360 px remplissent déjà leurs trois colonnes, quatre dès
+// 360 px aussi (deux séries en unilatéral). Au-delà, rien ne change : largeur
+// fixe, la bande défile.
+//
+// LE POIDS EN ENTIER QUAND IL TIENT (même retour, étendu à l'unilatéral) :
+// chaque case écrit « 171,25×8 R1 » si cette ligne tient dans SA largeur
+// (`bandWholeFits`, mesurée dans la case avant l'affichage, SetBand.tsx), et ne
+// garde les quatre chiffres que sinon. Une case étalée (140 px au moins à deux
+// cases, 106 à trois dès 360 px) loge toujours le poids entier ; une case de
+// 88 px (quatre colonnes à 393) le loge à 8 reps, pas toujours à 12.
 //
 // LES CASES. Bilatéral : une case par série prévue (borne haute du plan), plus la
 // série en cours si on la dépasse. Unilatéral : une case par CÔTÉ (« 2 G »,
@@ -63,6 +66,17 @@ export interface BandCell {
 }
 
 type Values = Pick<PerformedSet, 'weightKg' | 'reps' | 'rir'>;
+
+/** Fin du texte d'une case : 7 px avant son bord droit, le jeu de la pastille
+ *  (4 px) et l'écart minimal avec elle (3 px). */
+export const BAND_TEXT_END = 7;
+
+/** La ligne au poids entier, large de `wholeWidth` px, tient-elle dans une case
+ *  de `cellWidth` px (7 px gardés à la fin) ? Une case pas encore mesurée (0)
+ *  garde les quatre chiffres. */
+export function bandWholeFits(wholeWidth: number, cellWidth: number): boolean {
+  return cellWidth > 0 && wholeWidth <= cellWidth - BAND_TEXT_END;
+}
 
 /** Chiffres du poids dans la bande, partie entière et décimales comprises. */
 export const BAND_DIGITS = 4;
