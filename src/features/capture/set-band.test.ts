@@ -3,7 +3,7 @@
 // chiffres au plus, RIR).
 import { describe, expect, it } from 'vitest';
 import type { PerformedSet } from '../../domain/types';
-import { BAND_DIGITS, bandCells, bandFirstShown, bandName, bandParts, bandValue, bandWeight } from './set-band';
+import { BAND_DIGITS, bandCells, bandFirstShown, bandFit, bandName, bandParts, bandValue, bandWeight } from './set-band';
 
 describe('bandWeight : quatre chiffres au plus, décimales tronquées au-delà', () => {
   it('la limite est de quatre chiffres', () => {
@@ -55,6 +55,27 @@ describe('bandValue : une ligne sous le numéro', () => {
 describe('bandParts : la charge et le RIR, écrits en deux teintes', () => {
   it('« 126,2×12 » puis « R4 »', () => {
     expect(bandParts({ weightKg: 126.25, reps: 12, rir: 4 })).toEqual({ load: '126,2×12', rir: 'R4' });
+  });
+  it('dans une case assez large, le poids s’écrit en entier, sans troncature', () => {
+    expect(bandParts({ weightKg: 171.25, reps: 8, rir: 1 }, { fullWeight: true })).toEqual({ load: '171,25×8', rir: 'R1' });
+    expect(bandParts({ weightKg: 22.125, reps: 10, rir: 2 }, { fullWeight: true })).toEqual({ load: '22,13×10', rir: 'R2' });
+    expect(bandParts({ weightKg: 100, reps: 5, rir: 0 }, { fullWeight: true })).toEqual({ load: '100×5', rir: 'R0' });
+  });
+});
+
+describe('bandFit : les cases s’étalent quand elles tiennent toutes à l’écran', () => {
+  it('une ou deux cases (deux séries, ou « 1 G » et « 1 D ») : étalées à toute largeur, poids entier', () => {
+    expect(bandFit(1)).toBe('spread');
+    expect(bandFit(2)).toBe('spread');
+  });
+
+  it('trois cases : étalées dès 360 px (quatre colonnes) ; en dessous, elles remplissent déjà les trois colonnes', () => {
+    expect(bandFit(3)).toBe('spread-wide');
+  });
+
+  it('quatre cases et plus : largeur fixe, la bande défile, poids en quatre chiffres', () => {
+    expect(bandFit(4)).toBe('scroll');
+    expect(bandFit(8)).toBe('scroll');
   });
 });
 

@@ -9,7 +9,10 @@
 // pas à 375 px) : le mot est dans le nom lu, comme dans l'ancienne bande.
 //
 // Quatre cases entières dès 360 px d'écran, trois en dessous : jamais de case
-// coupée au repos. La bande a 20 px de retrait à gauche (le premier numéro
+// coupée au repos. Moins de cases que de colonnes (une ou deux, ou trois dès
+// 360 px) : elles s'étalent sur toute la largeur, retrait de 20 px des deux
+// côtés, et le poids s'écrit en entier (`bandFit`, set-band.ts). Le reste de ce
+// commentaire décrit la bande à quatre cases et plus. La bande a 20 px de retrait à gauche (le premier numéro
 // s'aligne sur les titres), et à droite dès 380 px d'écran (la case suivante
 // dépasse alors dans ce retrait : on voit que la bande glisse). Sous 380 px,
 // aucun retrait à droite : la quatrième case finit au bord de l'écran, ses
@@ -47,7 +50,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { PerformedSet } from '../../domain/types';
 import { Sign, TONE } from '../../ui';
 import { badgeStatus, type SetBadge } from './set-badges';
-import { bandCellName, bandFirstShown, bandParts, type BandCell } from './set-band';
+import { bandCellName, bandFirstShown, bandFit, bandParts, type BandCell } from './set-band';
 
 type Draft = Pick<PerformedSet, 'weightKg' | 'reps' | 'rir'>;
 
@@ -72,8 +75,15 @@ export function SetBand({
 }) {
   const band = useRef<HTMLOListElement>(null);
   const current = cells.findIndex((c) => c.state === 'current');
+  const fit = bandFit(cells.length);
   useLayoutEffect(() => {
     const el = band.current;
+    // Étalée, la bande tient entière : rien à recadrer (sous 360 px, trois cases
+    // remplissent leurs trois colonnes).
+    if (fit !== 'scroll') {
+      if (el) el.scrollLeft = 0;
+      return;
+    }
     // Calée sur une case entière (`bandFirstShown`) : deux cases avant la série
     // en cours, les paires G et D ensemble en unilatéral.
     // Cases entières à l'écran : quatre dès 360 px, trois en dessous.
@@ -83,12 +93,12 @@ export function SetBand({
     const first = el.children[bandFirstShown(current, unilateral, columns)] as HTMLElement | undefined;
     if (!first) return;
     el.scrollLeft = first.offsetLeft - 20;
-  }, [current, cells.length, unilateral]);
+  }, [current, cells.length, unilateral, fit]);
 
   return (
     <ol
       ref={band}
-      className="relative flex overflow-x-auto pl-5 min-[380px]:pr-5"
+      className={`relative flex overflow-x-auto pl-5 ${fit === 'spread' ? 'pr-5' : fit === 'spread-wide' ? 'min-[360px]:pr-5' : 'min-[380px]:pr-5'}`}
       style={{ scrollbarWidth: 'none', scrollSnapType: 'x mandatory', scrollPaddingLeft: 20 }}
       aria-label={unilateral ? 'Séries de cet exo, gauche et droite' : 'Séries de cet exo'}
     >
@@ -97,6 +107,20 @@ export function SetBand({
         const name = bandCellName(c, badges, draft);
         const values = c.set ?? (c.state === 'current' ? draft : null);
         const parts = values ? bandParts(values) : null;
+        // Poids entier dans une case étalée ; à trois cases, sous 360 px
+        // seulement en quatre chiffres (les deux écrits, l'écran choisit).
+        const whole = values && fit !== 'scroll' ? bandParts(values, { fullWeight: true }).load : null;
+        const load =
+          !parts || whole === null || whole === parts.load ? (
+            parts?.load
+          ) : fit === 'spread' ? (
+            whole
+          ) : (
+            <>
+              <span className="[@media(max-width:359px)]:hidden">{whole}</span>
+              <span className="hidden [@media(max-width:359px)]:inline">{parts.load}</span>
+            </>
+          );
         const body = (
           <>
             <span aria-hidden className="flex h-[18px] items-center gap-1 overflow-hidden whitespace-nowrap text-[13px] leading-[18px]">
@@ -116,7 +140,7 @@ export function SetBand({
             >
               {parts ? (
                 <span className={c.id ? 'underline decoration-dim decoration-1 underline-offset-[4px]' : ''}>
-                  {parts.load}
+                  {load}
                   <span className={`font-normal ${c.state === 'logged' ? 'text-muted' : ''}`}>{'\u2009'}{parts.rir}</span>
                 </span>
               ) : (
@@ -129,7 +153,13 @@ export function SetBand({
           <li
             key={c.key}
             aria-label={c.id ? undefined : name}
-            className="relative min-w-0 flex-none basis-1/4 [@media(max-width:359px)]:basis-1/3"
+            className={`relative min-w-0 ${
+              fit === 'spread'
+                ? 'flex-1 basis-0'
+                : fit === 'spread-wide'
+                  ? 'flex-1 basis-0 [@media(max-width:359px)]:flex-none [@media(max-width:359px)]:basis-1/3'
+                  : 'flex-none basis-1/4 [@media(max-width:359px)]:basis-1/3'
+            }`}
             style={{ scrollSnapAlign: 'start' }}
           >
             {c.id ? (

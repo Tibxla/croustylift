@@ -23,6 +23,18 @@
 //   Un RIR de 10 (83,5 px) se rogne en « … » jusqu'à 393 px depuis la pastille
 //   ajustée du 25/11 au soir (il tenait à 393 avant) ; il tient à 414.
 //
+// LES CASES S'ÉTALENT QUAND ELLES TIENNENT TOUTES (retour de l'utilisateur du
+// 29/11 : « 1 G » et « 1 D » calées à gauche laissaient la moitié de la ligne
+// vide). La bande montre quatre cases entières, trois sous 360 px. Avec moins de
+// cases que de colonnes, elles se partagent toute la largeur (`bandFit`) et le
+// poids s'écrit EN ENTIER (« 171,25 », pas « 171,2 ») : une case étalée fait
+// 140 px au moins (deux cases à 320 px), 106 à trois cases dès 360 px, assez
+// pour « 171,25×12 R10 ». Trois cases sous 360 px remplissent déjà leurs trois
+// colonnes : largeur et troncature d'avant. À quatre cases et plus, rien ne
+// change : largeur fixe, la bande défile. Un exo prévu à deux séries qui en
+// gagne une troisième reste étalé ; à trois prévues, la quatrième repasse en
+// cases fixes et poids en quatre chiffres.
+//
 // LES CASES. Bilatéral : une case par série prévue (borne haute du plan), plus la
 // série en cours si on la dépasse. Unilatéral : une case par CÔTÉ (« 2 G »,
 // « 2 D »), rangées par série puis gauche, droite (`pairSidesByOrder`), quel que
@@ -67,9 +79,25 @@ export function bandWeight(kg: number): string {
 }
 
 /** Les deux parts de la ligne : la charge (« 171,2×8 », poids en quatre
- *  chiffres au plus) et le RIR (« R1 »), que la case écrit en gris. */
-export function bandParts({ weightKg, reps, rir }: Values): { load: string; rir: string } {
-  return { load: `${bandWeight(weightKg)}×${reps}`, rir: `R${rir}` };
+ *  chiffres au plus ; en entier, « 171,25×8 », dans une case étalée) et le RIR
+ *  (« R1 »), que la case écrit en gris. */
+export function bandParts({ weightKg, reps, rir }: Values, { fullWeight = false }: { fullWeight?: boolean } = {}): { load: string; rir: string } {
+  return { load: `${fullWeight ? formatWeight(weightKg) : bandWeight(weightKg)}×${reps}`, rir: `R${rir}` };
+}
+
+/**
+ * Comment la bande pose ses `count` cases :
+ *   - `spread` : une ou deux cases, étalées sur toute la largeur, poids entier ;
+ *   - `spread-wide` : trois cases, étalées dès 360 px (quatre colonnes), poids
+ *     entier ; sous 360 px, elles remplissent déjà les trois colonnes et gardent
+ *     la largeur fixe et le poids en quatre chiffres ;
+ *   - `scroll` : quatre cases et plus, largeur fixe, la bande défile.
+ */
+export type BandFit = 'spread' | 'spread-wide' | 'scroll';
+
+export function bandFit(count: number): BandFit {
+  if (count <= 2) return 'spread';
+  return count === 3 ? 'spread-wide' : 'scroll';
 }
 
 /** La ligne entière, « 171,2×8 R1 » (espace fine). */

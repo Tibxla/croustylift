@@ -58,6 +58,38 @@ describe('SetBand', () => {
     ]);
   });
 
+  it('deux séries prévues : les deux cases s’étalent sur toute la largeur, le poids s’écrit en entier', () => {
+    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 2);
+    expect(html).toMatch(/>171,25×8<span[^>]*>\u2009R1</);
+    expect(html).toMatch(/>126,25×12<span[^>]*>\u2009R4</);
+    expect(html).not.toContain('171,2×');
+    const items = html.split('<li').slice(1).map((li) => li.slice(0, li.indexOf('>')));
+    expect(items).toHaveLength(2);
+    for (const li of items) expect(li).toContain('flex-1');
+  });
+
+  it('unilatéral à une série : « 1 G » et « 1 D » s’étalent, le poids en entier', () => {
+    const html = render([{ order: 1, weightKg: 22.5, reps: 10, rir: 2, side: 'left' }], true, 'right', 1);
+    expect(html).toContain('>1 G<');
+    expect(html).toContain('>1 D<');
+    expect(html).toMatch(/>126,25×12</);
+    const items = html.split('<li').slice(1).map((li) => li.slice(0, li.indexOf('>')));
+    expect(items).toHaveLength(2);
+    for (const li of items) expect(li).toContain('flex-1');
+  });
+
+  it('trois cases : poids entier dès 360 px, en quatre chiffres en dessous (les deux écrits, l’écran choisit)', () => {
+    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 3);
+    expect(html).toMatch(/<span class="[^"]*max-width:359px\)\]:hidden[^"]*">171,25×8<\/span>/);
+    expect(html).toMatch(/<span class="hidden [^"]*max-width:359px\)\]:inline[^"]*">171,2×8<\/span>/);
+  });
+
+  it('quatre cases : largeur fixe, sans étalement, poids en quatre chiffres seulement', () => {
+    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 4);
+    expect(html).not.toContain('171,25×');
+    for (const li of html.split('<li').slice(1).map((l) => l.slice(0, l.indexOf('>')))) expect(li).not.toContain('flex-1');
+  });
+
   it('une valeur trop longue (reps à trois chiffres, RIR à deux) est rognée dans sa case, sans déborder sur la voisine', () => {
     const html = render([{ order: 1, weightKg: 126.25, reps: 120, rir: 10 }], false, null, 4);
     // La forme validée reste la même : « 126,2×120 », puis le RIR après une espace fine.
