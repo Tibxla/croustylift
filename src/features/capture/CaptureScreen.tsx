@@ -100,6 +100,8 @@ import { createLateMailbox, type LateMailbox } from './late-reality';
 import type { Side } from '../../domain/types';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseCapture } from './ExerciseCapture';
+// PROTOTYPE JETABLE (prototype/saisie-allegee) : pied allégé par `?variant=`.
+import { PROTO_LIGHT } from './prototype-allege/variant';
 import { EdgeSwipeBack } from './EdgeSwipeBack';
 import { footUndo, logLabel, logRank } from './salle-foot';
 import type { IndexItem } from './ExerciseIndex';
@@ -1633,7 +1635,7 @@ function CapturePanel({
               {detail.alarm ? detail.text : `${done}/${total}`}
             </span>
           </button>
-          {undoWhat ? (
+          {undoWhat && !PROTO_LIGHT ? (
             <button
               type="button"
               onClick={() => {
@@ -1670,16 +1672,29 @@ function CapturePanel({
             <span aria-hidden />
           )}
         </div>
-        <PrimaryButton
-          over={label}
-          ariaLabel={`${label}, ${values}`}
-          press={false}
-          disabled={!draft}
-          onClick={() => draft && logSet(draft)}
-          className="w-full [@media(max-height:800px)]:h-12"
-        >
-          <span className="tnum">{values}</span>
-        </PrimaryButton>
+        {PROTO_LIGHT ? (
+          // PROTOTYPE : le libellé seul, les valeurs restent dans le nom lu.
+          <PrimaryButton
+            ariaLabel={`${label}, ${values}`}
+            press={false}
+            disabled={!draft}
+            onClick={() => draft && logSet(draft)}
+            className="w-full [@media(max-height:800px)]:h-12"
+          >
+            {label}
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton
+            over={label}
+            ariaLabel={`${label}, ${values}`}
+            press={false}
+            disabled={!draft}
+            onClick={() => draft && logSet(draft)}
+            className="w-full [@media(max-height:800px)]:h-12"
+          >
+            <span className="tnum">{values}</span>
+          </PrimaryButton>
+        )}
       </div>
     </EdgeSwipeBack>
   );

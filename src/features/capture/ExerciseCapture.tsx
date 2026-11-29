@@ -65,6 +65,9 @@ import { roundWeightKg } from './stepper-utils';
 import { SetEditSheet } from './SetEditSheet';
 import type { SetEntry } from './set-gestures';
 import { weightGraduations } from './weight-graduations';
+// PROTOTYPE JETABLE (prototype/saisie-allegee) : pistes allégées par `?variant=`.
+import { PROTO_B_OPEN, PROTO_LIGHT, PROTO_VARIANT } from './prototype-allege/variant';
+import { CompareLine, ValuesRow } from './prototype-allege/parts';
 
 interface ExerciseCaptureProps {
   exercise: SessionExercise;
@@ -353,6 +356,11 @@ export function ExerciseCapture({
   const [wordsOpen, setWordsOpen] = useState(false);
   const openWords = useCallback(() => setWordsOpen(true), []);
   const closeWords = useCallback(() => setWordsOpen(false), []);
+  // PROTOTYPE : piste B, réglages repliés derrière la ligne des valeurs.
+  const [protoOpen, setProtoOpen] = useState(PROTO_B_OPEN);
+  const protoB = PROTO_VARIANT === 'B';
+  const protoNoIndex = PROTO_VARIANT === 'AC';
+  const protoPos = index.findIndex((it) => it.exerciseId === exercise.exerciseId) + 1;
   // Écran bas (≤ 800 px, ex. 360×780) : tout se resserre pour que la rangée RIR
   // reste au-dessus du pied, unilatéral et nom long compris.
   const compact = useCompact();
@@ -381,6 +389,39 @@ export function ExerciseCapture({
   const airMin = tight ? 6 : compact ? 10 : 14;
   const plannedTotal = Math.max(prescription.sets.max, rank);
 
+  // Sélecteur Gauche · Droite (unilatéral), partagé par la prod et le prototype.
+  const sideSelector =
+    unilateral && currentSide ? (
+    <div role="radiogroup" aria-label="Côté à logger" className="-my-2 -ml-2.5 flex flex-none">
+      {(['left', 'right'] as const).map((sd) => {
+        const sel = sd === currentSide;
+        const done = doneSides.includes(sd);
+        return (
+          <button
+            key={sd}
+            type="button"
+            role="radio"
+            aria-checked={sel}
+            aria-label={`${sd === 'left' ? 'Gauche' : 'Droite'}${done ? `, faite pour la série ${doneRank}` : ''}`}
+            onClick={() => chooseSide(sd)}
+            className={`flex h-11 flex-none items-center text-[17px] ${
+              sel ? 'font-semibold text-ink' : done ? 'text-faint' : 'text-muted active:text-ink'
+            }`}
+          >
+            {/* La pastille du choisi fait 28 px, la hauteur de la ligne,
+                dans une cible de 44 px : à 44 px, elle remontait de 8 px
+                et touchait le filet du dessus sur écran bas (retour de
+                l'utilisateur du 25/11). */}
+            <span data-pastille className={`flex h-7 items-center rounded-cell px-2.5 ${sel ? 'bg-surface' : ''}`}>
+              {sd === 'left' ? 'Gauche' : 'Droite'}
+              {done && <span className="ml-1 text-[13px] font-normal text-faint">faite</span>}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+    ) : null;
+
   return (
     // Colonne qui prend toute la hauteur au-dessus du pied : l'air du haut se
     // répartit (plafonné), le surplus va entre le haut et les plaques.
@@ -388,7 +429,7 @@ export function ExerciseCapture({
       {/* Écran très bas (≤ 700 px, iPhone SE en écran d'accueil) : pas d'index,
           sinon les plaques passent sous le pied. Le Sommaire et « Exo suivant »
           restent à un toucher. */}
-      {!tight && <ExerciseIndex items={index} activeId={exercise.exerciseId} onPick={onPick} />}
+      {!tight && !protoNoIndex && <ExerciseIndex items={index} activeId={exercise.exerciseId} onPick={onPick} />}
 
       {/* Nom et UNE ligne : « Série n sur N » et le plan, puis le bilan dès le
           minimum de séries (il rouvre le récap). Notes à droite, sans hauteur en plus. */}
@@ -411,6 +452,11 @@ export function ExerciseCapture({
           }`}
         >
           {exercise.name}
+          {protoNoIndex && protoPos > 0 && (
+            <span className="tnum ml-2 align-baseline text-[15px] font-normal tracking-normal text-faint">
+              {protoPos}/{index.length}
+            </span>
+          )}
         </h2>
         <div className="mt-1 flex h-[22px] items-center pr-2 text-[15px] text-muted">
           {reachedMin ? (
@@ -445,10 +491,14 @@ export function ExerciseCapture({
             </button>
           ) : (
             <span className="truncate">
-              <span className="font-semibold text-ink">
-                Série {rank} sur {plannedTotal}
-              </span>
-              {' · '}
+              {!PROTO_LIGHT && (
+                <>
+                  <span className="font-semibold text-ink">
+                    Série {rank} sur {plannedTotal}
+                  </span>
+                  {' · '}
+                </>
+              )}
               {formatRange(prescription.reps)} reps · RIR {formatRange(prescription.rir)}
             </span>
           )}
@@ -473,69 +523,49 @@ export function ExerciseCapture({
           ne fait pas de boîte (`contents`) : ses groupes et l'air entre eux
           restent des enfants de la colonne. */}
       <div className="contents" onPointerDownCapture={touchDraft} onKeyDownCapture={touchDraft} onFocusCapture={touchDraft} onInputCapture={touchDraft}>
-        <section aria-label="Cette série" className={`mx-5 border-t border-line ${tight ? 'pt-1.5' : compact ? 'pt-2' : 'pt-3'}`}>
-          <div className="flex min-h-7 items-center justify-between gap-3">
-            {unilateral && currentSide ? (
-              <div role="radiogroup" aria-label="Côté à logger" className="-my-2 -ml-2.5 flex flex-none">
-                {(['left', 'right'] as const).map((sd) => {
-                  const sel = sd === currentSide;
-                  const done = doneSides.includes(sd);
-                  return (
-                    <button
-                      key={sd}
-                      type="button"
-                      role="radio"
-                      aria-checked={sel}
-                      aria-label={`${sd === 'left' ? 'Gauche' : 'Droite'}${done ? `, faite pour la série ${doneRank}` : ''}`}
-                      onClick={() => chooseSide(sd)}
-                      className={`flex h-11 flex-none items-center text-[17px] ${
-                        sel ? 'font-semibold text-ink' : done ? 'text-faint' : 'text-muted active:text-ink'
-                      }`}
-                    >
-                      {/* La pastille du choisi fait 28 px, la hauteur de la ligne,
-                          dans une cible de 44 px : à 44 px, elle remontait de 8 px
-                          et touchait le filet du dessus sur écran bas (retour de
-                          l'utilisateur du 25/11). */}
-                      <span data-pastille className={`flex h-7 items-center rounded-cell px-2.5 ${sel ? 'bg-surface' : ''}`}>
-                        {sd === 'left' ? 'Gauche' : 'Droite'}
-                        {done && <span className="ml-1 text-[13px] font-normal text-faint">faite</span>}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <span className="text-[15px] text-muted">Cette série</span>
-            )}
-            <LiveMeasure live={score.live} onWord={openWords} />
-          </div>
-          <dl className="mt-2 grid grid-cols-2">
-            <Marker term="Dernière fois">
-              {score.last.kind === 'set' ? (
-                <>
-                  <dd className="tnum mt-0.5 truncate text-[16px] font-medium text-ink [@media(max-width:359px)]:text-[14px]">
-                    {formatWeight(score.last.set.weightKg)} × {score.last.set.reps} · RIR {score.last.set.rir}
-                  </dd>
-                  <Position standing={score.last.standing} />
-                </>
-              ) : (
-                <Absent>{score.last.word}</Absent>
+        {PROTO_LIGHT ? (
+          // PROTOTYPE : une grille de deux lignes à la place du bloc ; le
+          // sélecteur de côté garde sa ligne en unilatéral.
+          <>
+            {sideSelector && <div className="mx-5 mb-1 flex min-h-7 items-center">{sideSelector}</div>}
+            <CompareLine score={score} onWord={openWords} />
+          </>
+        ) : (
+          <section aria-label="Cette série" className={`mx-5 border-t border-line ${tight ? 'pt-1.5' : compact ? 'pt-2' : 'pt-3'}`}>
+            <div className="flex min-h-7 items-center justify-between gap-3">
+              {sideSelector ?? (
+                <span className="text-[15px] text-muted">Cette série</span>
               )}
-            </Marker>
-            <Marker term="Record" right>
-              {score.record.kind === 'record' ? (
-                <>
-                  <dd className="tnum mt-0.5 truncate text-[16px] font-medium text-ink [@media(max-width:359px)]:text-[14px]">
-                    {score.record.label} {score.record.value}
-                  </dd>
-                  <Position standing={score.record.standing} />
-                </>
-              ) : (
-                <Absent>{score.record.word}</Absent>
-              )}
-            </Marker>
-          </dl>
-        </section>
+              <LiveMeasure live={score.live} onWord={openWords} />
+            </div>
+            <dl className="mt-2 grid grid-cols-2">
+              <Marker term="Dernière fois">
+                {score.last.kind === 'set' ? (
+                  <>
+                    <dd className="tnum mt-0.5 truncate text-[16px] font-medium text-ink [@media(max-width:359px)]:text-[14px]">
+                      {formatWeight(score.last.set.weightKg)} × {score.last.set.reps} · RIR {score.last.set.rir}
+                    </dd>
+                    <Position standing={score.last.standing} />
+                  </>
+                ) : (
+                  <Absent>{score.last.word}</Absent>
+                )}
+              </Marker>
+              <Marker term="Record" right>
+                {score.record.kind === 'record' ? (
+                  <>
+                    <dd className="tnum mt-0.5 truncate text-[16px] font-medium text-ink [@media(max-width:359px)]:text-[14px]">
+                      {score.record.label} {score.record.value}
+                    </dd>
+                    <Position standing={score.record.standing} />
+                  </>
+                ) : (
+                  <Absent>{score.record.word}</Absent>
+                )}
+              </Marker>
+            </dl>
+          </section>
+        )}
 
         {/* Le surplus de hauteur : les plaques restent au-dessus du pied, dans la zone du pouce. */}
         <Air min={airMin} />
@@ -543,56 +573,70 @@ export function ExerciseCapture({
         {/* Trois plaques, séparées par le fond : entre deux zones tactiles
             voisines, 4 + écart + 4 px de rien (16 px au moins). */}
         <div className="flex flex-col" style={{ gap: tight ? 8 : compact ? 10 : 14 }}>
-          <div data-plate="poids" className={`${PLATE} pb-1.5 ${tight ? 'pt-2' : 'pt-3'}`}>
-            <WeightReadout value={weightKg} kg="bloc" size={weightSize} onChange={(kg) => setWeightKg(roundWeightKg(kg))} />
-            <div className={tight ? 'mt-1' : 'mt-2'}>
-              <Ruler
-                key={stepKg}
-                label="Poids"
-                steps={weightKg / stepKg /* fractionnaire hors pas : l'aiguille tombe entre deux crans */}
-                max={Math.max(Math.round(RULER_MAX_KG / stepKg), Math.ceil(weightKg / stepKg))}
-                pxPerStep={Math.max(8, 11.2 * stepKg) /* un petit pas reste lisible : 8 px au moins entre deux crans */}
-                isMajor={(st) => st % majorEvery === 0}
-                isMid={(st) => midEvery > 0 && st % midEvery === 0}
-                majorLabel={(st) => formatWeight(st * stepKg)}
-                format={(st) => `${formatWeight(roundWeightKg(st * stepKg))} kg`}
-                onChange={(st) => setWeightKg(roundWeightKg(st * stepKg))}
-                height={rulerHeight}
-                compact={compact}
-              />
-            </div>
-          </div>
-          {/* Remontées à chaque exo, série et côté : elles repartent calées. */}
-          <div data-plate="reps" className={`${PLATE} py-1`}>
-            <NumberRow
-              key={`reps-${exercise.exerciseId}-${loggedCount}-${currentSide ?? ''}`}
-              layout="ligne"
-              label="Reps"
-              min={1}
-              max={Math.max(REPS_ROW_MAX, reps, prescription.reps.max)}
-              value={reps}
-              presc={[prescription.reps.min, prescription.reps.max]}
-              refValue={refToBeat?.reps ?? null}
-              onPick={setReps}
-              compact={tight}
-            />
-          </div>
-          <div data-plate="rir" className={`${PLATE} py-1`}>
-            <NumberRow
-              key={`rir-${exercise.exerciseId}-${loggedCount}-${currentSide ?? ''}`}
-              layout="ligne"
-              label="RIR"
-              min={0}
-              max={Math.max(RIR_ROW_MAX, rir, prescription.rir.max)}
-              value={rir}
-              presc={[prescription.rir.min, prescription.rir.max]}
-              refValue={refToBeat?.rir ?? null}
-              onPick={setRir}
-              compact={tight}
-              onLabel={openWords}
-              labelHint="RIR, ce que ça veut dire"
-            />
-          </div>
+          {/* PROTOTYPE B : repliés, une ligne des valeurs ; dépliés, les plaques
+              de prod et un chevron « Replier » dans le coin de la plaque du
+              poids (aucune hauteur de plus : à 320 × 568, une ligne de plus
+              poussait la rangée RIR sous le pied). */}
+          {protoB && !protoOpen && <ValuesRow draft={draft} open={false} onToggle={() => setProtoOpen(true)} />}
+          {(!protoB || protoOpen) && (
+            <>
+              <div data-plate="poids" className={`${PLATE} relative pb-1.5 ${tight ? 'pt-2' : 'pt-3'}`}>
+                {protoB && (
+                  <div className="absolute right-1 top-1 z-10">
+                    <IconButton icon="chevron-up" tone="muted" label="Replier les réglages" onClick={() => setProtoOpen(false)} />
+                  </div>
+                )}
+                <WeightReadout value={weightKg} kg="bloc" size={weightSize} onChange={(kg) => setWeightKg(roundWeightKg(kg))} />
+                <div className={tight ? 'mt-1' : 'mt-2'}>
+                  <Ruler
+                    key={stepKg}
+                    label="Poids"
+                    steps={weightKg / stepKg /* fractionnaire hors pas : l'aiguille tombe entre deux crans */}
+                    max={Math.max(Math.round(RULER_MAX_KG / stepKg), Math.ceil(weightKg / stepKg))}
+                    pxPerStep={Math.max(8, 11.2 * stepKg) /* un petit pas reste lisible : 8 px au moins entre deux crans */}
+                    isMajor={(st) => st % majorEvery === 0}
+                    isMid={(st) => midEvery > 0 && st % midEvery === 0}
+                    majorLabel={(st) => formatWeight(st * stepKg)}
+                    format={(st) => `${formatWeight(roundWeightKg(st * stepKg))} kg`}
+                    onChange={(st) => setWeightKg(roundWeightKg(st * stepKg))}
+                    height={rulerHeight}
+                    compact={compact}
+                  />
+                </div>
+              </div>
+              {/* Remontées à chaque exo, série et côté : elles repartent calées. */}
+              <div data-plate="reps" className={`${PLATE} py-1`}>
+                <NumberRow
+                  key={`reps-${exercise.exerciseId}-${loggedCount}-${currentSide ?? ''}`}
+                  layout="ligne"
+                  label="Reps"
+                  min={1}
+                  max={Math.max(REPS_ROW_MAX, reps, prescription.reps.max)}
+                  value={reps}
+                  presc={[prescription.reps.min, prescription.reps.max]}
+                  refValue={refToBeat?.reps ?? null}
+                  onPick={setReps}
+                  compact={tight}
+                />
+              </div>
+              <div data-plate="rir" className={`${PLATE} py-1`}>
+                <NumberRow
+                  key={`rir-${exercise.exerciseId}-${loggedCount}-${currentSide ?? ''}`}
+                  layout="ligne"
+                  label="RIR"
+                  min={0}
+                  max={Math.max(RIR_ROW_MAX, rir, prescription.rir.max)}
+                  value={rir}
+                  presc={[prescription.rir.min, prescription.rir.max]}
+                  refValue={refToBeat?.rir ?? null}
+                  onPick={setRir}
+                  compact={tight}
+                  onLabel={openWords}
+                  labelHint="RIR, ce que ça veut dire"
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
 
