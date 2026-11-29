@@ -17,6 +17,13 @@ const EDGE_MASK = 'linear-gradient(to right, transparent 0, #000 var(--fade-l, 0
  *  aplat de filet, sous le carré de la Référence qui reste visible), la Référence d'un
  *  petit carré (« réf. » à l'écran).
  *
+ *  ALIGNEMENT (retour de l'utilisateur du 29/11) : tous les chiffres d'une rangée
+ *  ont le même centre vertical, pastille ou pas. La pastille est centrée dans sa
+ *  case (7 px au-dessus, 7 au-dessous) ; avant, posée plus bas (10 px au-dessus,
+ *  4 au-dessous) pour dégager le carré de la Référence, elle descendait le chiffre
+ *  choisi de 3 px sous ses voisins. Le carré monte à 1 px du haut de la case, au-
+ *  dessus de la pastille (1 px d'écart).
+ *
  *  DÉFILEMENT. La rangée court d'un bord de l'écran à l'autre et défile au pouce
  *  (défilement natif, accroché au chiffre centré). Une case vaut 1/8 de la
  *  largeur : 7 chiffres entiers au centre et un demi-chiffre coupé net à chaque
@@ -337,7 +344,7 @@ export function NumberRow({
           >
             <span
               className={`tnum flex items-center justify-center text-[22px] tracking-[-0.01em] ${
-                sel ? 'mx-1 mb-1 mt-2.5 h-[calc(100%-14px)] rounded-cell bg-line font-bold text-ink' : `h-full ${inPlan ? 'text-ink' : 'text-faint'}`
+                sel ? 'mx-1 my-[7px] h-[calc(100%-14px)] rounded-cell bg-line font-bold text-ink' : `h-full ${inPlan ? 'text-ink' : 'text-faint'}`
               }`}
             >
               {n}
@@ -345,7 +352,7 @@ export function NumberRow({
             {/* Filet du plan en gris discret : sur le fond de groupe des plaques, le
                 gris repère tombait à 2,85:1. */}
             {inPlan && <span className="absolute inset-x-0 bottom-0 h-px bg-faint" />}
-            {refValue === n && <span className="absolute left-1/2 top-1 h-[5px] w-[5px] -translate-x-1/2 bg-muted" />}
+            {refValue === n && <span className="absolute left-1/2 top-px h-[5px] w-[5px] -translate-x-1/2 bg-muted" />}
           </button>
         );
       })}
