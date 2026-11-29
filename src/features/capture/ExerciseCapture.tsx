@@ -76,9 +76,7 @@ import { SetEditSheet } from './SetEditSheet';
 import type { SetEntry } from './set-gestures';
 import { weightGraduations } from './weight-graduations';
 import { splitGrowth, weightGrowth } from './weight-growth';
-// PROTOTYPE (à retirer au choix de l'utilisateur) : formes du sélecteur de côté, `?cote=U1|U2`.
-import { PROTO_COTE } from './prototype-cote/cote';
-import { SideSelectorProto } from './prototype-cote/SideSelectorProto';
+import { SideSelector } from './SideSelector';
 
 interface ExerciseCaptureProps {
   exercise: SessionExercise;
@@ -522,49 +520,10 @@ export function ExerciseCapture({
         <section aria-label="Repères de cette série" className={`mx-5 border-t border-line ${tight ? 'pt-1.5' : compact ? 'pt-2' : 'pt-3'}`}>
           {/* Unilatéral : le sélecteur Gauche · Droite a sa ligne, au-dessus des
               deux colonnes (la mesure de la série est sous le poids). */}
-          {unilateral && currentSide && PROTO_COTE && (
-            <SideSelectorProto
-              variant={PROTO_COTE}
-              current={currentSide}
-              doneSides={doneSides}
-              doneRank={doneRank}
-              tight={tight}
-              onChoose={chooseSide}
-            />
+          {unilateral && currentSide && (
+            <SideSelector current={currentSide} doneSides={doneSides} doneRank={doneRank} tight={tight} onChoose={chooseSide} />
           )}
-          {unilateral && currentSide && !PROTO_COTE && (
-            <div className="flex min-h-7 items-center">
-            <div role="radiogroup" aria-label="Côté à logger" className="-my-2 -ml-2.5 flex flex-none">
-              {(['left', 'right'] as const).map((sd) => {
-                const sel = sd === currentSide;
-                const done = doneSides.includes(sd);
-                return (
-                  <button
-                    key={sd}
-                    type="button"
-                    role="radio"
-                    aria-checked={sel}
-                    aria-label={`${sd === 'left' ? 'Gauche' : 'Droite'}${done ? `, faite pour la série ${doneRank}` : ''}`}
-                    onClick={() => chooseSide(sd)}
-                    className={`flex h-11 flex-none items-center text-[17px] ${
-                      sel ? 'font-semibold text-ink' : done ? 'text-faint' : 'text-muted active:text-ink'
-                    }`}
-                  >
-                    {/* La pastille du choisi fait 28 px, la hauteur de la ligne,
-                        dans une cible de 44 px : à 44 px, elle remontait de 8 px
-                        et touchait le filet du dessus sur écran bas (retour de
-                        l'utilisateur du 25/11). */}
-                    <span data-pastille className={`flex h-7 items-center rounded-cell px-2.5 ${sel ? 'bg-surface' : ''}`}>
-                      {sd === 'left' ? 'Gauche' : 'Droite'}
-                      {done && <span className="ml-1 text-[13px] font-normal text-faint">faite</span>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            </div>
-          )}
-          <dl className={`${unilateral && currentSide ? (PROTO_COTE ? 'mt-1.5' : 'mt-2') : ''} grid grid-cols-2`}>
+          <dl className={`${unilateral && currentSide ? 'mt-1.5' : ''} grid grid-cols-2`}>
             {tight ? (
               // Écran très bas : la position du brouillon monte sur la ligne de
               // la valeur, au format de la bande (le Record sans son mot
