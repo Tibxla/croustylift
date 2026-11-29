@@ -76,6 +76,9 @@ import { SetEditSheet } from './SetEditSheet';
 import type { SetEntry } from './set-gestures';
 import { weightGraduations } from './weight-graduations';
 import { splitGrowth, weightGrowth } from './weight-growth';
+// PROTOTYPE (à retirer au choix de l'utilisateur) : formes du sélecteur de côté, `?cote=U1|U2`.
+import { PROTO_COTE } from './prototype-cote/cote';
+import { SideSelectorProto } from './prototype-cote/SideSelectorProto';
 
 interface ExerciseCaptureProps {
   exercise: SessionExercise;
@@ -519,7 +522,17 @@ export function ExerciseCapture({
         <section aria-label="Repères de cette série" className={`mx-5 border-t border-line ${tight ? 'pt-1.5' : compact ? 'pt-2' : 'pt-3'}`}>
           {/* Unilatéral : le sélecteur Gauche · Droite a sa ligne, au-dessus des
               deux colonnes (la mesure de la série est sous le poids). */}
-          {unilateral && currentSide && (
+          {unilateral && currentSide && PROTO_COTE && (
+            <SideSelectorProto
+              variant={PROTO_COTE}
+              current={currentSide}
+              doneSides={doneSides}
+              doneRank={doneRank}
+              tight={tight}
+              onChoose={chooseSide}
+            />
+          )}
+          {unilateral && currentSide && !PROTO_COTE && (
             <div className="flex min-h-7 items-center">
             <div role="radiogroup" aria-label="Côté à logger" className="-my-2 -ml-2.5 flex flex-none">
               {(['left', 'right'] as const).map((sd) => {
@@ -551,7 +564,7 @@ export function ExerciseCapture({
             </div>
             </div>
           )}
-          <dl className={`${unilateral && currentSide ? 'mt-2' : ''} grid grid-cols-2`}>
+          <dl className={`${unilateral && currentSide ? (PROTO_COTE ? 'mt-1.5' : 'mt-2') : ''} grid grid-cols-2`}>
             {tight ? (
               // Écran très bas : la position du brouillon monte sur la ligne de
               // la valeur, au format de la bande (le Record sans son mot
