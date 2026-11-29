@@ -43,6 +43,7 @@ export function Ruler({
   needle = 'var(--sig)',
   height = 62,
   compact = false,
+  tickScale = 1,
 }: {
   steps: number;
   onChange: (s: number) => void;
@@ -62,8 +63,14 @@ export function Ruler({
   height?: number;
   /** Écran bas : graduations et aiguille plus courtes, étiquettes rapprochées. */
   compact?: boolean;
+  /** PROTOTYPE (prototype/saisie-allegee, D1g) : graduations et aiguille agrandies d'autant. */
+  tickScale?: number;
 }) {
-  const tick = compact ? { major: 22, mid: 13, minor: 8, needle: 27, gap: 'mt-1' } : { major: 30, mid: 18, minor: 11, needle: 36, gap: 'mt-2' };
+  const tickBase = compact ? { major: 22, mid: 13, minor: 8, needle: 27, gap: 'mt-1' } : { major: 30, mid: 18, minor: 11, needle: 36, gap: 'mt-2' };
+  const tick =
+    tickScale === 1
+      ? tickBase
+      : { ...tickBase, major: Math.round(tickBase.major * tickScale), mid: Math.round(tickBase.mid * tickScale), minor: Math.round(tickBase.minor * tickScale), needle: Math.round(tickBase.needle * tickScale) };
   const box = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ x: number; start: number; moved: boolean; last: number; trail: { x: number; t: number }[] } | null>(null);

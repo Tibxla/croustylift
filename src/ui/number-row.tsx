@@ -62,6 +62,7 @@ export function NumberRow({
   onLabel,
   labelHint,
   layout = 'bande',
+  cellHeight,
 }: {
   label: string;
   min: number;
@@ -72,6 +73,8 @@ export function NumberRow({
   onPick: (n: number) => void;
   /** Écran bas : cases de 44 px au lieu de 48. */
   compact?: boolean;
+  /** PROTOTYPE (prototype/saisie-allegee, D1g) : hauteur de case imposée. */
+  cellHeight?: number;
   /** Le mot devant la fourchette soulignée : « plan » en salle, « loggé » quand
    *  on corrige une série passée (la fourchette est alors la valeur d'origine). */
   rangeWord?: string;
@@ -331,8 +334,8 @@ export function NumberRow({
             // cases et demie dans la place laissée par le mot.
             style={
               ligne
-                ? { flexBasis: 'var(--cell, calc(100% / 6.5))', minWidth: CELL_MIN, scrollSnapAlign: 'start' }
-                : { flexBasis: 'calc((100% + 40px) / 8)', minWidth: 44, scrollSnapAlign: 'center' }
+                ? { flexBasis: 'var(--cell, calc(100% / 6.5))', minWidth: CELL_MIN, scrollSnapAlign: 'start', height: cellHeight }
+                : { flexBasis: 'calc((100% + 40px) / 8)', minWidth: 44, scrollSnapAlign: 'center', height: cellHeight }
             }
           >
             <span

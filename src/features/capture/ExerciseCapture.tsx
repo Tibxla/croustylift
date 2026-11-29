@@ -41,7 +41,7 @@
 // Les libellés « e1RM » (« Cette série ») et « RIR » (rangée) se touchent : une
 // feuille basse dit en une phrase ce que veut dire chaque mot
 // (src/lib/glossary-text.ts), sans ligne de plus sur l'instrument.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { currentSetOrder, defaultSide, pairSidesByOrder, sidesDoneAt, slotOfOrder, targetSlotForSide } from '../../domain/unilateral';
 import { isBlankNote } from '../../domain/notes';
 import type { Side } from '../../domain/types';
@@ -66,7 +66,7 @@ import { SetEditSheet } from './SetEditSheet';
 import type { SetEntry } from './set-gestures';
 import { weightGraduations } from './weight-graduations';
 // PROTOTYPE JETABLE (prototype/saisie-allegee) : pistes allégées par `?variant=`.
-import { PROTO_B_OPEN, PROTO_D, PROTO_LIGHT, PROTO_NO_INDEX, PROTO_SHORT, PROTO_VARIANT } from './prototype-allege/variant';
+import { PROTO_B_OPEN, PROTO_D, PROTO_D1, PROTO_LIGHT, PROTO_NO_INDEX, PROTO_SHORT, PROTO_VARIANT } from './prototype-allege/variant';
 import { CompareLine, ValuesRow } from './prototype-allege/parts';
 
 interface ExerciseCaptureProps {
@@ -381,12 +381,54 @@ export function ExerciseCapture({
 
   // Paliers de hauteur : le poids, la règle et les rangées se resserrent d'un
   // cran sur écran bas, de deux sur écran très bas. L'air a ses planchers.
-  const weightSize = tight ? 48 : compact ? (unilateral ? 56 : 64) : 72;
-  const rulerHeight = tight ? 44 : compact ? 48 : 58;
+  const weightBase = tight ? 48 : compact ? (unilateral ? 56 : 64) : 72;
+  const rulerBase = tight ? 44 : compact ? 48 : 58;
   // Air : 14 px au moins entre les groupes, 10 sur écran bas, 6 très bas (les
   // 14 px du prototype ne tenaient pas avec l'ancienne marge de navigation de
   // l'app installée, 14 px de plus en haut, aujourd'hui à 0).
   const airMin = tight ? 6 : compact ? 10 : 14;
+
+  // PROTOTYPE D1g : le surplus de hauteur agrandit les commandes. `grow` est la
+  // hauteur prise aux espaces (px), plafonnée ; elle se partage entre le chiffre
+  // du poids, la règle, les cases des deux rangées et l'écart entre plaques. On
+  // mesure le surplus des espaces (hauteur moins plancher), on y rajoute ce que
+  // `grow` en a déjà pris (la somme ne dépend pas de `grow`), et on en garde
+  // 55 % : le reste se répartit entre les blocs comme en D1r. Sans place
+  // (320 × 568), `grow` retombe à 0 : la taille de prod.
+  const protoGrowOn = PROTO_VARIANT === 'D1g';
+  const [grow, setGrow] = useState(0);
+  const growRef = useRef(0);
+  useLayoutEffect(() => {
+    const col = instrument.current;
+    if (!protoGrowOn || !col || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const airs = [...col.querySelectorAll<HTMLElement>('[data-air]')];
+      const free = airs.reduce((sum, a) => sum + Math.max(0, a.getBoundingClientRect().height - (parseFloat(a.style.minHeight) || 0)), 0);
+      // Moins de 24 px de surplus : rien ne grandit (taille de prod).
+      const room = free + growRef.current;
+      const next = room < 24 ? 0 : Math.min(72, Math.round(0.55 * room));
+      if (Math.abs(next - growRef.current) <= 2) return;
+      growRef.current = next;
+      setGrow(next);
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(col);
+    col.querySelectorAll('[data-air]').forEach((a) => ro.observe(a));
+    measure();
+    return () => ro.disconnect();
+  }, [protoGrowOn]);
+  const growWeight = Math.round(grow * 0.22);
+  const growRuler = Math.round(grow * 0.28);
+  const growCell = Math.round(grow * 0.17);
+  const growGap = Math.round(grow * 0.08);
+  // PROTOTYPE D1r et D1g : le surplus réparti à parts égales (aucun plafond) ;
+  // D1b : le surplus sous la bande, la comparaison collée aux plaques.
+  const airSpread = PROTO_VARIANT === 'D1r' || PROTO_VARIANT === 'D1g';
+  const airTopMax = airSpread ? undefined : 30;
+  const airBandMax = airSpread || PROTO_VARIANT === 'D1b' ? undefined : 30;
+  const airPlatesMax = PROTO_VARIANT === 'D1b' ? airMin : undefined;
+  const weightSize = weightBase + growWeight;
+  const rulerHeight = rulerBase + growRuler;
   const plannedTotal = Math.max(prescription.sets.max, rank);
 
   // Sélecteur Gauche · Droite (unilatéral), partagé par la prod et le prototype.
@@ -514,9 +556,9 @@ export function ExerciseCapture({
         </div>
       </header>
 
-      <Air min={airMin} max={30} />
+      <Air min={airMin} max={airTopMax} />
       <SetBand cells={cells} badges={badges} draft={draft} unilateral={unilateral} onEdit={setEditId} />
-      <Air min={airMin} max={30} />
+      <Air min={airMin} max={airBandMax} />
 
       {/* Toute interaction dans la zone de saisie marque le brouillon touché,
           AVANT qu'une valeur soit validée (événements pris en capture). La zone
@@ -597,11 +639,11 @@ export function ExerciseCapture({
         )}
 
         {/* Le surplus de hauteur : les plaques restent au-dessus du pied, dans la zone du pouce. */}
-        <Air min={airMin} />
+        <Air min={airMin} max={airPlatesMax} />
 
         {/* Trois plaques, séparées par le fond : entre deux zones tactiles
             voisines, 4 + écart + 4 px de rien (16 px au moins). */}
-        <div className="flex flex-col" style={{ gap: tight ? 8 : compact ? 10 : 14 }}>
+        <div className="flex flex-col" style={{ gap: (tight ? 8 : compact ? 10 : 14) + growGap }}>
           {/* PROTOTYPE B : repliés, une ligne des valeurs ; dépliés, les plaques
               de prod et un chevron « Replier » dans le coin de la plaque du
               poids (aucune hauteur de plus : à 320 × 568, une ligne de plus
@@ -617,8 +659,8 @@ export function ExerciseCapture({
                 )}
                 <WeightReadout value={weightKg} kg="bloc" size={weightSize} onChange={(kg) => setWeightKg(roundWeightKg(kg))} />
                 {/* PROTOTYPE D1 : l'e1RM de la série en cours, discret, sous le poids. */}
-                {PROTO_VARIANT === 'D1' && <PlateMeasure live={score.live} onWord={openWords} corner={tight} />}
-                <div className={PROTO_VARIANT === 'D1' && !tight ? 'mt-0.5' : tight ? 'mt-1' : 'mt-2'}>
+                {PROTO_D1 && <PlateMeasure live={score.live} onWord={openWords} corner={tight} />}
+                <div className={PROTO_D1 && !tight ? 'mt-0.5' : tight ? 'mt-1' : 'mt-2'}>
                   <Ruler
                     key={stepKg}
                     label="Poids"
@@ -631,6 +673,7 @@ export function ExerciseCapture({
                     format={(st) => `${formatWeight(roundWeightKg(st * stepKg))} kg`}
                     onChange={(st) => setWeightKg(roundWeightKg(st * stepKg))}
                     height={rulerHeight}
+                    tickScale={growRuler > 0 ? rulerHeight / rulerBase : 1}
                     compact={compact}
                   />
                 </div>
@@ -648,6 +691,7 @@ export function ExerciseCapture({
                   refValue={refToBeat?.reps ?? null}
                   onPick={setReps}
                   compact={tight}
+                  cellHeight={growCell > 0 ? (tight ? 44 : 48) + growCell : undefined}
                 />
               </div>
               <div data-plate="rir" className={`${PLATE} py-1`}>
@@ -662,6 +706,7 @@ export function ExerciseCapture({
                   refValue={refToBeat?.rir ?? null}
                   onPick={setRir}
                   compact={tight}
+                  cellHeight={growCell > 0 ? (tight ? 44 : 48) + growCell : undefined}
                   onLabel={openWords}
                   labelHint="RIR, ce que ça veut dire"
                 />
@@ -735,7 +780,8 @@ const PLATE = 'overflow-hidden rounded-plate bg-surface mx-(--plate-inset)';
  *  hauteur libre, plafonnée ou non. Aucune animation : la répartition suit la
  *  hauteur de l'écran, pas les gestes. */
 function Air({ min, max }: { min: number; max?: number }) {
-  return <div aria-hidden style={{ flex: '1 0 0px', minHeight: min, maxHeight: max }} />;
+  // PROTOTYPE : `data-air` repère les espaces pour la mesure de D1g.
+  return <div aria-hidden data-air={PROTO_VARIANT ? '' : undefined} style={{ flex: '1 0 0px', minHeight: min, maxHeight: max }} />;
 }
 
 /** « e1RM 220 » à droite de « Cette série » : la mesure du brouillon, en direct.
