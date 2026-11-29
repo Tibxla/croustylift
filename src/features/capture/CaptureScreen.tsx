@@ -101,7 +101,8 @@ import type { Side } from '../../domain/types';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseCapture } from './ExerciseCapture';
 // PROTOTYPE JETABLE (prototype/saisie-allegee) : pied allégé par `?variant=`.
-import { PROTO_LIGHT } from './prototype-allege/variant';
+import { PROTO_D, PROTO_LIGHT, PROTO_SHORT, PROTO_VARIANT } from './prototype-allege/variant';
+import { perfReadout } from './perf-readout';
 import { EdgeSwipeBack } from './EdgeSwipeBack';
 import { footUndo, logLabel, logRank } from './salle-foot';
 import type { IndexItem } from './ExerciseIndex';
@@ -1542,6 +1543,8 @@ function CapturePanel({
 
   const label = logLabel(currentSide, rank, exercise.prescription.sets.max);
   const values = draft ? `${formatWeight(draft.weightKg)} × ${draft.reps} · RIR ${draft.rir}` : '';
+  // PROTOTYPE D2 : la mesure du brouillon, pour le bouton Logger.
+  const live = draft ? perfReadout(draft.weightKg, draft.reps, draft.rir) : null;
   // Annuler retire la DERNIÈRE ligne loggée : un côté en unilatéral (décision 2b).
   const undoWhat = footUndo(progress);
 
@@ -1619,14 +1622,17 @@ function CapturePanel({
           toujours au même endroit, sans enfoncement. Rien ne change de place
           quand le minimum du plan est atteint (décision du 23/11). */}
       <div className="sticky bottom-0 z-10 mt-auto bg-bg px-5 pb-[calc(0.75rem+var(--safe-bottom))] pt-1 [@media(max-height:700px)]:pb-[calc(0.5rem+var(--safe-bottom))]">
-        <div className="mb-1 grid h-11 grid-cols-[1fr_auto_1fr] items-center gap-1">
+        {/* PROTOTYPE D : les trois liens se partagent l'espace libre à parts
+            égales ; à 320 px, la grille centrée collait « 0/4 » contre
+            « Annuler » (1 px), défaut de prod. */}
+        <div className={`mb-1 h-11 items-center ${PROTO_D ? 'flex justify-between' : 'grid grid-cols-[1fr_auto_1fr] gap-1'}`}>
           <button
             type="button"
             onClick={backToSommaire}
             aria-label={`Sommaire de la séance, ${done} exo${done > 1 ? 's' : ''} fait${done > 1 ? 's' : ''} sur ${total}${
               detail.alarm ? `, ${detail.text}` : ''
             }`}
-            className={`${FOOT_LINK} -ml-2 justify-self-start`}
+            className={`${FOOT_LINK} -ml-2 justify-self-start ${PROTO_D ? 'flex-none' : ''}`}
           >
             <span className="underline decoration-1 underline-offset-4">‹ Sommaire</span>
             {/* La progression, toujours (sommaire-detail.ts) ; une alarme (stockage
@@ -1643,7 +1649,7 @@ function CapturePanel({
                 setAnnounce(`${undoWhat.aria.replace('Annuler', 'Annulé :')}.`);
               }}
               aria-label={undoWhat.aria}
-              className={`${FOOT_LINK} justify-self-center text-[15px] text-muted underline decoration-1 underline-offset-4`}
+              className={`${FOOT_LINK} justify-self-center text-[15px] text-muted underline decoration-1 underline-offset-4 ${PROTO_D ? '[@media(max-width:359px)]:px-0' : ''}`}
             >
               Annuler
             </button>
@@ -1672,10 +1678,13 @@ function CapturePanel({
             <span aria-hidden />
           )}
         </div>
-        {PROTO_LIGHT ? (
-          // PROTOTYPE : le libellé seul, les valeurs restent dans le nom lu.
+        {PROTO_SHORT ? (
+          // PROTOTYPE : le libellé seul, les valeurs restent dans le nom lu ;
+          // en D2, l'e1RM de la série en cours à droite, comme la durée dans
+          // « Ranger la séance · 62 min ».
           <PrimaryButton
-            ariaLabel={`${label}, ${values}`}
+            meta={PROTO_VARIANT === 'D2' && live ? `${live.label} ${live.value}` : undefined}
+            ariaLabel={`${label}, ${values}${PROTO_VARIANT === 'D2' && live ? `, ${live.label} ${live.value}` : ''}`}
             press={false}
             disabled={!draft}
             onClick={() => draft && logSet(draft)}

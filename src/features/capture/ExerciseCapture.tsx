@@ -56,7 +56,7 @@ import { ExerciseIndex, type IndexItem } from './ExerciseIndex';
 import { ExerciseRecapSheet } from './ExerciseRecapSheet';
 import { NotesSheet } from './NotesSheet';
 import { currentRecord } from './record-flags';
-import { bandCells } from './set-band';
+import { bandCells, bandValue } from './set-band';
 import { SetBand } from './SetBand';
 import { WeightReadout } from './WeightReadout';
 import { computeSetBadges, computeSetBadgesBySide, recordWord, summarizeBadges, type SetBadge } from './set-badges';
@@ -66,7 +66,7 @@ import { SetEditSheet } from './SetEditSheet';
 import type { SetEntry } from './set-gestures';
 import { weightGraduations } from './weight-graduations';
 // PROTOTYPE JETABLE (prototype/saisie-allegee) : pistes allégées par `?variant=`.
-import { PROTO_B_OPEN, PROTO_LIGHT, PROTO_VARIANT } from './prototype-allege/variant';
+import { PROTO_B_OPEN, PROTO_D, PROTO_LIGHT, PROTO_NO_INDEX, PROTO_SHORT, PROTO_VARIANT } from './prototype-allege/variant';
 import { CompareLine, ValuesRow } from './prototype-allege/parts';
 
 interface ExerciseCaptureProps {
@@ -359,7 +359,7 @@ export function ExerciseCapture({
   // PROTOTYPE : piste B, réglages repliés derrière la ligne des valeurs.
   const [protoOpen, setProtoOpen] = useState(PROTO_B_OPEN);
   const protoB = PROTO_VARIANT === 'B';
-  const protoNoIndex = PROTO_VARIANT === 'AC';
+  const protoNoIndex = PROTO_NO_INDEX;
   const protoPos = index.findIndex((it) => it.exerciseId === exercise.exerciseId) + 1;
   // Écran bas (≤ 800 px, ex. 360×780) : tout se resserre pour que la rangée RIR
   // reste au-dessus du pied, unilatéral et nom long compris.
@@ -491,7 +491,7 @@ export function ExerciseCapture({
             </button>
           ) : (
             <span className="truncate">
-              {!PROTO_LIGHT && (
+              {!PROTO_SHORT && (
                 <>
                   <span className="font-semibold text-ink">
                     Série {rank} sur {plannedTotal}
@@ -532,13 +532,40 @@ export function ExerciseCapture({
           </>
         ) : (
           <section aria-label="Cette série" className={`mx-5 border-t border-line ${tight ? 'pt-1.5' : compact ? 'pt-2' : 'pt-3'}`}>
-            <div className="flex min-h-7 items-center justify-between gap-3">
-              {sideSelector ?? (
-                <span className="text-[15px] text-muted">Cette série</span>
-              )}
-              <LiveMeasure live={score.live} onWord={openWords} />
-            </div>
-            <dl className="mt-2 grid grid-cols-2">
+            {/* PROTOTYPE D1, D2, D3 : la ligne « Cette série » tombe (l'e1RM
+                en cours va dans la plaque du poids, dans Logger, ou nulle
+                part) ; le sélecteur de côté garde sa ligne en unilatéral. */}
+            {(!PROTO_D || sideSelector) && (
+              <div className="flex min-h-7 items-center justify-between gap-3">
+                {sideSelector ?? (
+                  <span className="text-[15px] text-muted">Cette série</span>
+                )}
+                {!PROTO_D && <LiveMeasure live={score.live} onWord={openWords} />}
+              </div>
+            )}
+            <dl className={`${PROTO_D && !sideSelector ? '' : 'mt-2'} grid grid-cols-2`}>
+              {PROTO_D && tight ? (
+                // PROTOTYPE, écran très bas (≤ 700 px) : le verdict monte sur la
+                // ligne de la valeur (format court de la bande), sinon la rangée
+                // RIR passe sous le pied à 320 × 568.
+                <>
+                  <Marker term="Dernière fois">
+                    {score.last.kind === 'set' ? (
+                      <TightValue text={bandValue(score.last.set)} standing={score.last.standing} />
+                    ) : (
+                      <Absent>{score.last.word}</Absent>
+                    )}
+                  </Marker>
+                  <Marker term="Record" right>
+                    {score.record.kind === 'record' ? (
+                      <TightValue text={`${score.record.label} ${score.record.value}`} standing={score.record.standing} />
+                    ) : (
+                      <Absent>{score.record.word}</Absent>
+                    )}
+                  </Marker>
+                </>
+              ) : (
+              <>
               <Marker term="Dernière fois">
                 {score.last.kind === 'set' ? (
                   <>
@@ -563,6 +590,8 @@ export function ExerciseCapture({
                   <Absent>{score.record.word}</Absent>
                 )}
               </Marker>
+              </>
+              )}
             </dl>
           </section>
         )}
@@ -587,7 +616,9 @@ export function ExerciseCapture({
                   </div>
                 )}
                 <WeightReadout value={weightKg} kg="bloc" size={weightSize} onChange={(kg) => setWeightKg(roundWeightKg(kg))} />
-                <div className={tight ? 'mt-1' : 'mt-2'}>
+                {/* PROTOTYPE D1 : l'e1RM de la série en cours, discret, sous le poids. */}
+                {PROTO_VARIANT === 'D1' && <PlateMeasure live={score.live} onWord={openWords} corner={tight} />}
+                <div className={PROTO_VARIANT === 'D1' && !tight ? 'mt-0.5' : tight ? 'mt-1' : 'mt-2'}>
                   <Ruler
                     key={stepKg}
                     label="Poids"
@@ -726,6 +757,51 @@ function LiveMeasure({ live, onWord }: { live: DraftScore['live']; onWord: () =>
       )}
       <span className="tnum text-[22px] font-medium leading-none tracking-[-0.01em] text-ink">{live ? live.value : '·'}</span>
     </p>
+  );
+}
+
+/** PROTOTYPE D1 : « e1RM 217 » centré sous le poids, petit et gris ; le mot
+ *  garde son lien vers le glossaire (cible de 44 px sans hauteur de plus). */
+function PlateMeasure({ live, onWord, corner }: { live: DraftScore['live']; onWord: () => void; corner: boolean }) {
+  return (
+    // Écran très bas : dans le coin haut droit, en deux lignes, sans hauteur de plus.
+    <p
+      aria-live="polite"
+      className={
+        corner
+          ? 'absolute right-2 top-2 flex flex-col items-end whitespace-nowrap leading-tight'
+          : 'flex h-5 items-center justify-center gap-1.5 whitespace-nowrap'
+      }
+    >
+      {live?.label === 'reps eff.' ? (
+        <span className="text-[13px] text-muted">reps eff.</span>
+      ) : (
+        <button
+          type="button"
+          onClick={onWord}
+          aria-label="e1RM, ce que ça veut dire"
+          className="-my-3 min-h-11 px-1 text-[13px] text-muted underline decoration-dim decoration-1 underline-offset-[3px] active:opacity-70"
+        >
+          e1RM
+        </button>
+      )}
+      <span className="tnum text-[15px] font-medium text-muted">{live ? live.value : '·'}</span>
+    </p>
+  );
+}
+
+/** PROTOTYPE, écran très bas : la valeur et son verdict sur une ligne. */
+function TightValue({ text, standing }: { text: string; standing: Standing | null }) {
+  return (
+    <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[14px]">
+      <span className="tnum truncate font-medium text-ink">{text}</span>
+      {standing && (
+        <span className={`inline-flex flex-none items-center gap-1 ${TONE[standing.v]}`}>
+          <Sign v={standing.v} size={9} />
+          {standing.gap ? <span className="tnum font-medium">{standing.gap}</span> : standing.v === 'eq' ? 'égal' : null}
+        </span>
+      )}
+    </dd>
   );
 }
 
