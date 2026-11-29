@@ -1,6 +1,6 @@
-// Ce que l'instrument de la Salle lit au-dessus des réglages : « Cette série »
-// (la mesure du brouillon), « Dernière fois » et « Record », chacun avec la
-// position du brouillon en direct. La décision et le risque accepté sont en tête
+// Ce que l'instrument de la Salle lit autour des réglages : la mesure du
+// brouillon (« e1RM 217 », sous le poids), « Dernière fois » et « Record »,
+// chacun avec la position du brouillon en direct. La décision et le risque accepté sont en tête
 // de draft-e1rm.ts (25/11, ADR 0010 amendé le 2026-11-25).
 //
 // Règles :
@@ -75,7 +75,7 @@ function standingVsE1rm(draft: Performance, best: number): Standing | null {
 }
 
 export interface DraftScore {
-  /** « Cette série » : la mesure du brouillon, ou `null` (réglage invalide). */
+  /** La mesure du brouillon (sous le poids), ou `null` (réglage invalide). */
   live: PerfReadout | null;
   /** « Dernière fois » : la série du même rang et du même côté, ou ce qui manque. */
   last: { kind: 'set'; set: PerformedSet; standing: Standing | null } | { kind: 'none'; word: 'rien à cette série' | 'pas encore' };

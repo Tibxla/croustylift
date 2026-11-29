@@ -28,7 +28,14 @@ const EDGE_FADE = 'linear-gradient(to right, transparent 0, #000 28px, #000 calc
  *  ne dirait pas qu'on peut » la faire glisser). Le masque est posé sur une
  *  couche FIXE autour de la piste (il ne glisse pas avec elle), et pas sur la
  *  boîte : un masque y rognerait l'anneau de focus. La piste porte
- *  `data-glisse` pour l'indice joué une fois par appareil (`slideHintOnce`). */
+ *  `data-glisse` pour l'indice joué une fois par appareil (`slideHintOnce`).
+ *
+ *  HAUTEUR. Les graduations et l'aiguille ont leur longueur de base jusqu'à
+ *  62 px de règle (48 en `compact`) ; plus haute (la plaque du poids de la
+ *  Salle quand l'écran a de la place, weight-growth.ts), elles s'allongent dans
+ *  la proportion de la hauteur gagnée par la zone des graduations (la règle
+ *  moins la place de ses étiquettes), pour ne pas laisser un ruban vide sous les
+ *  étiquettes. Les autres règles (62 px ou moins) ne changent pas. */
 export function Ruler({
   steps,
   onChange,
@@ -63,7 +70,20 @@ export function Ruler({
   /** Écran bas : graduations et aiguille plus courtes, étiquettes rapprochées. */
   compact?: boolean;
 }) {
-  const tick = compact ? { major: 22, mid: 13, minor: 8, needle: 27, gap: 'mt-1' } : { major: 30, mid: 18, minor: 11, needle: 36, gap: 'mt-2' };
+  const baseTick = compact ? { major: 22, mid: 13, minor: 8, needle: 27, gap: 'mt-1' } : { major: 30, mid: 18, minor: 11, needle: 36, gap: 'mt-2' };
+  // Zone des graduations : la règle moins ses étiquettes (écart et ligne de 18 px).
+  const labels = compact ? 22 : 28;
+  const stretch = Math.max(1, (height - labels) / ((compact ? 48 : 62) - labels));
+  const tick =
+    stretch === 1
+      ? baseTick
+      : {
+          ...baseTick,
+          major: Math.round(baseTick.major * stretch),
+          mid: Math.round(baseTick.mid * stretch),
+          minor: Math.round(baseTick.minor * stretch),
+          needle: Math.round(baseTick.needle * stretch),
+        };
   const box = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ x: number; start: number; moved: boolean; last: number; trail: { x: number; t: number }[] } | null>(null);

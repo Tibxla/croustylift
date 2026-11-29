@@ -28,7 +28,7 @@
 // moins sur le fond (registre U35), jamais le filet. Pas d'animation : la marque
 // change à chaque série loggée.
 //
-// PASTILLE D'ÉTAT (`StatePill` : Sommaire, index de la Salle, fin de séance ;
+// PASTILLE D’ÉTAT (`StatePill` : Sommaire, fin de séance ;
 // demande du 25/11). Signe + mot + couleur, la triade :
 //   fait      pastille pleine vert sauge (`status-done`), coche, texte noir chaud
 //   en cours  pastille pleine bleu ardoise (`status-current`), cercle à moitié
@@ -169,37 +169,18 @@ export function StateMark({
 /** Pastille d'état d'un exo (voir l'en-tête) : la marque et son mot dans une
  *  pastille arrondie (`rounded-cell`), vert sauge pour « fait », bleu ardoise
  *  pour « en cours » ; « à faire » et « passé » restent du texte gris. */
-export function StatePill({
-  state,
-  children,
-  size = 14,
-  compact = false,
-  dense = false,
-  iconClassName = '',
-}: {
-  state: ExoState;
-  children: ReactNode;
-  size?: number;
-  /** Interligne de 20 px au lieu de 24 (index de l'instrument, ligne de 20 px). */
-  compact?: boolean;
-  /** Colonnes étroites de l'index : jeu de 6 px (`md`) ou 4 (`sm`) au lieu de 8,
-   *  écart de 4 au lieu de 6 entre la marque et le texte. */
-  dense?: false | 'md' | 'sm';
-  /** Classes de la marque (l'index la masque quand sa colonne est trop étroite). */
-  iconClassName?: string;
-}) {
-  const pad = dense === 'sm' ? 'px-1' : dense === 'md' ? 'px-1.5' : 'px-2';
+export function StatePill({ state, children }: { state: ExoState; children: ReactNode }) {
   const look =
     state === 'done'
-      ? `rounded-cell bg-status-done ${pad} font-semibold text-bg`
+      ? 'rounded-cell bg-status-done px-2 font-semibold text-bg'
       : state === 'partial'
-        ? `rounded-cell bg-status-current ${pad} font-semibold text-bg`
+        ? 'rounded-cell bg-status-current px-2 font-semibold text-bg'
         : state === 'skipped'
           ? 'text-muted line-through decoration-1'
           : 'text-muted';
   return (
-    <span data-state={state} className={`inline-flex min-w-0 items-center ${dense ? 'gap-1' : 'gap-1.5'} ${compact ? 'leading-5' : 'leading-6'} ${look}`}>
-      <StateIcon state={state} size={size} className={`${state === 'skipped' ? '' : 'flex-none'} ${iconClassName}`} />
+    <span data-state={state} className={`inline-flex min-w-0 items-center gap-1.5 leading-6 ${look}`}>
+      <StateIcon state={state} size={14} className={state === 'skipped' ? '' : 'flex-none'} />
       <span className="min-w-0">{children}</span>
     </span>
   );

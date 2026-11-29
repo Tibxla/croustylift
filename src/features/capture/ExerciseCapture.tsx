@@ -1,29 +1,39 @@
-// L'instrument de la Salle (refonte E « Signal », variante A4 « Pied léger,
-// aéré » validée par l'utilisateur le 25/11) : un seul exo à l'écran, en deux
+// L'instrument de la Salle (refonte E « Signal », variante D1g validée par
+// l'utilisateur le 29/11, après A4 du 25/11) : un seul exo à l'écran, en deux
 // zones. Le pied (Sommaire, Annuler, Exo suivant, Logger) vit dans CaptureScreen.
 //
-// HAUT, ce qui se LIT : l'index des exos (toucher un numéro ouvre l'exo), le nom,
-// « Série n sur N » et le plan (puis le bilan dès le minimum de séries, qui
+// HAUT, ce qui se LIT : le nom et sa place dans la séance (« 1/4 », discret ;
+// plus de frise des exos, on change d'exo par le Sommaire ou « Exo suivant »),
+// le plan (« 8-12 reps · RIR 1-2 », puis le bilan dès le minimum de séries, qui
 // rouvre le récap), l'icône Notes, la bande des séries sur une ligne
-// (SetBand.tsx), puis le bloc toujours visible : « Cette série » et la mesure du
-// brouillon en grand, puis « Dernière fois » (la Référence du même rang et du
-// même côté) et « Record » (le record e1RM courant), chacun avec la position du
-// brouillon en direct (« ▲ +3,2 au-dessus », « ▬ à égalité », « ▼ −6,3 en
-// dessous », draft-score.ts). En unilatéral, Gauche · Droite prend la place de
-// « Cette série », sur la même ligne.
+// (SetBand.tsx), puis, sous un filet, deux colonnes : « Dernière fois » (la
+// Référence du même rang et du même côté) et « Record » (le record e1RM
+// courant), chacune avec la position du brouillon en direct (« ▲ +3,2
+// au-dessus », « ▬ à égalité », « ▼ −6,3 en dessous », draft-score.ts). En
+// unilatéral, le sélecteur Gauche · Droite a sa ligne au-dessus des deux
+// colonnes. « Série n sur N » est tombé : la bande le montre.
 //
 // BAS, ce qui se RÈGLE, en trois plaques au fond levé séparées par le fond noir :
 // le poids (« 140 kg » centré en entier sur l'aiguille, toucher = saisie précise
-// au clavier) et sa règle à élan (pas réglé dans Réglages), la rangée Reps, la
-// rangée RIR. Les rangées glissent (l'utilisateur y tient) ; entre deux zones
-// tactiles de plaques voisines, 16 px au moins de rien.
+// au clavier), dessous en petit la mesure de la série en cours (« e1RM 217 »,
+// reps effectives à 0 kg), puis la règle à élan (pas réglé dans Réglages) ; la
+// rangée Reps ; la rangée RIR. Les rangées glissent (l'utilisateur y tient) ;
+// entre deux zones tactiles de plaques voisines, 16 px au moins de rien.
 //
 // RYTHME VERTICAL. L'instrument est une colonne qui remplit la hauteur au-dessus
-// du pied. Entre les groupes du haut, l'air se répartit, plafonné ; tout le
-// surplus va entre le haut et le bas, pour que les plaques restent dans la zone
-// du pouce, juste au-dessus du pied. Sur un écran bas (≤ 800 px, dont l'iPhone
-// de l'utilisateur en écran d'accueil, 393 × 793) puis très bas (≤ 700 px), les
-// tailles se resserrent (`useCompact`, `useCompactTight`) : rien ne défile.
+// du pied. Quand l'écran a de la place, la plaque du POIDS grandit (chiffre et
+// règle, weight-growth.ts : un peu plus de la moitié de la place libre, 40 px au
+// plus) ; le reste se répartit à parts égales entre les blocs (titre, bande,
+// comparaison, plaques), sans trou. Les plaques restent dans la zone du pouce,
+// juste au-dessus du pied. La place libre est mesurée dans un effet de mise en
+// page, avant que l'écran soit peint : la plaque a sa taille dès le premier
+// affichage, sans saut. Sur un écran bas (≤ 800 px, dont l'iPhone de
+// l'utilisateur en écran d'accueil, 393 × 793) puis très bas (≤ 700 px), les
+// tailles de base se resserrent (`useCompact`, `useCompactTight`) : rien ne
+// défile. Sur écran très bas, deux places de plus se gagnent : la position du
+// brouillon monte sur la ligne de la valeur (« 171,2×8 R1 ▬ égal », format de la
+// bande), et la mesure de la série passe dans le coin haut droit de la plaque du
+// poids.
 //
 // SIGNAL. Le ▲ du brouillon au-dessus de la Référence ou du Record prend le
 // signal dès le réglage (choix de l'utilisateur du 25/11, risque de gonfler le
@@ -38,10 +48,11 @@
 // saisie : ses événements, qui remontent à travers le portail, ne marquent pas
 // le brouillon comme touché.
 //
-// Les libellés « e1RM » (« Cette série ») et « RIR » (rangée) se touchent : une
+// Les libellés « e1RM » (sous le poids) et « RIR » (rangée) se touchent : une
 // feuille basse dit en une phrase ce que veut dire chaque mot
 // (src/lib/glossary-text.ts), sans ligne de plus sur l'instrument.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { currentSetOrder, defaultSide, pairSidesByOrder, sidesDoneAt, slotOfOrder, targetSlotForSide } from '../../domain/unilateral';
 import { isBlankNote } from '../../domain/notes';
 import type { Side } from '../../domain/types';
@@ -52,11 +63,10 @@ import type { SessionExercise } from './fixtures';
 import type { ExerciseProgress } from './state';
 import { loggedSetsKey, seedDraft, shouldReproposeSide, shouldReseedDraft } from './capture-seed';
 import { draftScore, type DraftScore, type Standing } from './draft-score';
-import { ExerciseIndex, type IndexItem } from './ExerciseIndex';
 import { ExerciseRecapSheet } from './ExerciseRecapSheet';
 import { NotesSheet } from './NotesSheet';
 import { currentRecord } from './record-flags';
-import { bandCells } from './set-band';
+import { bandCells, bandValue } from './set-band';
 import { SetBand } from './SetBand';
 import { WeightReadout } from './WeightReadout';
 import { computeSetBadges, computeSetBadgesBySide, recordWord, summarizeBadges, type SetBadge } from './set-badges';
@@ -65,20 +75,20 @@ import { roundWeightKg } from './stepper-utils';
 import { SetEditSheet } from './SetEditSheet';
 import type { SetEntry } from './set-gestures';
 import { weightGraduations } from './weight-graduations';
+import { splitGrowth, weightGrowth } from './weight-growth';
+import { SideSelector } from './SideSelector';
 
 interface ExerciseCaptureProps {
   exercise: SessionExercise;
   progress: ExerciseProgress;
-  /** Les exos de la séance, pour l'index du haut. */
-  index: IndexItem[];
+  /** La place de l'exo dans la séance (« 1/4 » près du nom). */
+  position: { n: number; total: number };
   /** L'exo que propose « Exo suivant », ou null s'il ne reste rien. */
   next: { name: string } | null;
   /** Corps de la note datée du jour pour cet exo (issue #26), '' si aucune. */
   datedNote: string;
   /** Incrémenté quand le réalisé change sans geste de l'utilisateur (réponse tardive de la base). */
   historyEpoch?: number;
-  /** Ouvre un autre exo (index du haut). */
-  onPick: (exerciseId: string) => void;
   /** Passe à l'exo suivant (récap de fin d'exo). */
   onNext: () => void;
   /** Revient au Sommaire de la séance. */
@@ -109,11 +119,10 @@ const RULER_MAX_KG = 500;
 export function ExerciseCapture({
   exercise,
   progress,
-  index,
+  position,
   next,
   datedNote,
   historyEpoch = 0,
-  onPick,
   onNext,
   onSommaire,
   onDraftChange,
@@ -308,7 +317,7 @@ export function ExerciseCapture({
   const historicalRecord = unilateral ? exercise.personalRecordBySide?.[selectedSide] ?? null : exercise.personalRecord ?? null;
   const record = currentRecord(progress.sets, historicalRecord, currentSide ?? undefined);
 
-  // « Cette série », « Dernière fois », « Record » : la mesure du brouillon et sa
+  // La mesure du brouillon (sous le poids), « Dernière fois », « Record » : sa
   // position en direct face aux deux repères, recalculées à chaque réglage
   // (draft-score.ts ; décision et risque accepté en tête de draft-e1rm.ts).
   const score = draftScore({ draft: { weightKg, reps, rir }, refSet: refToBeat, hasReference: reference != null, record });
@@ -371,47 +380,86 @@ export function ExerciseCapture({
   const doneSides = unilateral ? sidesDoneAt(progress.sets, currentOrder) : [];
   const doneRank = slotOfOrder(progress.sets, currentOrder) + 1;
 
-  // Paliers de hauteur : le poids, la règle et les rangées se resserrent d'un
-  // cran sur écran bas, de deux sur écran très bas. L'air a ses planchers.
-  const weightSize = tight ? 48 : compact ? (unilateral ? 56 : 64) : 72;
-  const rulerHeight = tight ? 44 : compact ? 48 : 58;
   // Air : 14 px au moins entre les groupes, 10 sur écran bas, 6 très bas (les
   // 14 px du prototype ne tenaient pas avec l'ancienne marge de navigation de
   // l'app installée, 14 px de plus en haut, aujourd'hui à 0).
   const airMin = tight ? 6 : compact ? 10 : 14;
-  const plannedTotal = Math.max(prescription.sets.max, rank);
+
+  // Croissance de la plaque du poids (weight-growth.ts). La place libre est la
+  // somme des espaces entre les blocs, planchers déduits, plus ce que la plaque
+  // a déjà pris (cette somme ne dépend pas de la croissance : la mesure tombe
+  // juste du premier coup). Mesurée dans un effet de mise en page : la mise à
+  // jour est rendue avant que l'écran soit peint, jamais une image à la taille
+  // de base. Ensuite, un changement de hauteur (écran tourné, bandeau de
+  // synchro, nom plus long) la remesure, rendue de même avant d'être peinte
+  // (`flushSync`). Sur écran très bas, rien ne grandit : la taille de prod.
+  const [growth, setGrowth] = useState(0);
+  const growthRef = useRef(0);
+  useLayoutEffect(() => {
+    const col = instrument.current;
+    if (!col) return;
+    const measure = (sync: boolean) => {
+      let free = 0;
+      col.querySelectorAll<HTMLElement>('[data-air]').forEach((air) => {
+        free += Math.max(0, air.getBoundingClientRect().height - (parseFloat(air.style.minHeight) || 0));
+      });
+      const next = tight ? 0 : weightGrowth(free + growthRef.current);
+      // Un écart de 2 px au plus ne vaut pas un rendu (arrondis de mise en page).
+      if (next === growthRef.current || (next > 0 && Math.abs(next - growthRef.current) <= 2)) return;
+      growthRef.current = next;
+      if (sync) setGrowth(next);
+      else flushSync(() => setGrowth(next));
+    };
+    measure(true);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure(false));
+    ro.observe(col);
+    return () => ro.disconnect();
+  }, [tight]);
+  const grow = splitGrowth(growth);
+
+  // Paliers de hauteur : le poids, la règle et les rangées se resserrent d'un
+  // cran sur écran bas, de deux sur écran très bas ; le poids grandit quand la
+  // place le permet.
+  const weightSize = (tight ? 48 : compact ? (unilateral ? 56 : 64) : 72) + grow.digits;
+  const rulerHeight = (tight ? 44 : compact ? 48 : 58) + grow.ruler;
 
   return (
-    // Colonne qui prend toute la hauteur au-dessus du pied : l'air du haut se
-    // répartit (plafonné), le surplus va entre le haut et les plaques.
+    // Colonne qui prend toute la hauteur au-dessus du pied : ce que la plaque du
+    // poids ne prend pas se répartit à parts égales entre les blocs.
     <div ref={instrument} className="flex flex-1 flex-col pt-1">
-      {/* Écran très bas (≤ 700 px, iPhone SE en écran d'accueil) : pas d'index,
-          sinon les plaques passent sous le pied. Le Sommaire et « Exo suivant »
-          restent à un toucher. */}
-      {!tight && <ExerciseIndex items={index} activeId={exercise.exerciseId} onPick={onPick} />}
-
-      {/* Nom et UNE ligne : « Série n sur N » et le plan, puis le bilan dès le
-          minimum de séries (il rouvre le récap). Notes à droite, sans hauteur en plus. */}
+      {/* Nom et sa place (« 1/4 »), puis UNE ligne : le plan, puis le bilan dès
+          le minimum de séries (il rouvre le récap). Notes à droite, sans hauteur en plus. */}
       <header className={`relative px-5 ${tight ? '' : compact ? 'pt-1' : 'pt-2'}`}>
         {/* Un nom long descend d'un cran plutôt que de pousser les plaques sous le
             pied ; il reste entier dans le Sommaire et dans le nom accessible. */}
-        <h2
-          className={`truncate pr-10 font-[650] leading-[1.1] tracking-[-0.03em] text-ink ${
-            tight
-              ? 'text-[22px]'
-              : compact
-                ? exercise.name.length <= 18
-                  ? 'text-[28px]'
-                  : 'text-[22px] leading-[31px]'
-                : exercise.name.length <= 18
-                  ? 'text-[32px]'
-                  : exercise.name.length <= 24
+        <div className="flex items-baseline gap-2 pr-10">
+          <h2
+            className={`min-w-0 truncate font-[650] leading-[1.1] tracking-[-0.03em] text-ink ${
+              tight
+                ? 'text-[22px]'
+                : compact
+                  ? exercise.name.length <= 18
                     ? 'text-[28px]'
-                    : 'text-[22px] leading-[35px]'
-          }`}
-        >
-          {exercise.name}
-        </h2>
+                    : 'text-[22px] leading-[31px]'
+                  : exercise.name.length <= 18
+                    ? 'text-[32px]'
+                    : exercise.name.length <= 24
+                      ? 'text-[28px]'
+                      : 'text-[22px] leading-[35px]'
+            }`}
+          >
+            {exercise.name}
+          </h2>
+          {/* La place de l'exo dans la séance : discrète, le nom reste la vedette. */}
+          <span className="tnum flex-none text-[15px] text-faint">
+            <span className="sr-only">exo </span>
+            {position.n}
+            <span aria-hidden>/</span>
+            <span className="sr-only"> sur </span>
+            {position.total}
+          </span>
+        </div>
         <div className="mt-1 flex h-[22px] items-center pr-2 text-[15px] text-muted">
           {reachedMin ? (
             <button
@@ -445,10 +493,6 @@ export function ExerciseCapture({
             </button>
           ) : (
             <span className="truncate">
-              <span className="font-semibold text-ink">
-                Série {rank} sur {plannedTotal}
-              </span>
-              {' · '}
               {formatRange(prescription.reps)} reps · RIR {formatRange(prescription.rir)}
             </span>
           )}
@@ -464,52 +508,49 @@ export function ExerciseCapture({
         </div>
       </header>
 
-      <Air min={airMin} max={30} />
+      <Air min={airMin} />
       <SetBand cells={cells} badges={badges} draft={draft} unilateral={unilateral} onEdit={setEditId} />
-      <Air min={airMin} max={30} />
+      <Air min={airMin} />
 
       {/* Toute interaction dans la zone de saisie marque le brouillon touché,
           AVANT qu'une valeur soit validée (événements pris en capture). La zone
           ne fait pas de boîte (`contents`) : ses groupes et l'air entre eux
           restent des enfants de la colonne. */}
       <div className="contents" onPointerDownCapture={touchDraft} onKeyDownCapture={touchDraft} onFocusCapture={touchDraft} onInputCapture={touchDraft}>
-        <section aria-label="Cette série" className={`mx-5 border-t border-line ${tight ? 'pt-1.5' : compact ? 'pt-2' : 'pt-3'}`}>
-          <div className="flex min-h-7 items-center justify-between gap-3">
-            {unilateral && currentSide ? (
-              <div role="radiogroup" aria-label="Côté à logger" className="-my-2 -ml-2.5 flex flex-none">
-                {(['left', 'right'] as const).map((sd) => {
-                  const sel = sd === currentSide;
-                  const done = doneSides.includes(sd);
-                  return (
-                    <button
-                      key={sd}
-                      type="button"
-                      role="radio"
-                      aria-checked={sel}
-                      aria-label={`${sd === 'left' ? 'Gauche' : 'Droite'}${done ? `, faite pour la série ${doneRank}` : ''}`}
-                      onClick={() => chooseSide(sd)}
-                      className={`flex h-11 flex-none items-center text-[17px] ${
-                        sel ? 'font-semibold text-ink' : done ? 'text-faint' : 'text-muted active:text-ink'
-                      }`}
-                    >
-                      {/* La pastille du choisi fait 28 px, la hauteur de la ligne,
-                          dans une cible de 44 px : à 44 px, elle remontait de 8 px
-                          et touchait le filet du dessus sur écran bas (retour de
-                          l'utilisateur du 25/11). */}
-                      <span data-pastille className={`flex h-7 items-center rounded-cell px-2.5 ${sel ? 'bg-surface' : ''}`}>
-                        {sd === 'left' ? 'Gauche' : 'Droite'}
-                        {done && <span className="ml-1 text-[13px] font-normal text-faint">faite</span>}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+        <section aria-label="Repères de cette série" className={`mx-5 border-t border-line ${tight ? 'pt-1.5' : compact ? 'pt-2' : 'pt-3'}`}>
+          {/* Unilatéral : le sélecteur Gauche · Droite a sa ligne, au-dessus des
+              deux colonnes (la mesure de la série est sous le poids). */}
+          {unilateral && currentSide && (
+            <SideSelector current={currentSide} doneSides={doneSides} doneRank={doneRank} tight={tight} onChoose={chooseSide} />
+          )}
+          <dl className={`${unilateral && currentSide ? 'mt-1.5' : ''} grid grid-cols-2`}>
+            {tight ? (
+              // Écran très bas : la position du brouillon monte sur la ligne de
+              // la valeur, au format de la bande (le Record sans son mot
+              // « e1RM ») ; sinon la rangée RIR passe sous le pied à 320 × 568.
+              <>
+                <Marker term="Dernière fois">
+                  {score.last.kind === 'set' ? (
+                    <InlineValue text={bandValue(score.last.set)} standing={score.last.standing} />
+                  ) : (
+                    <Absent>{score.last.word}</Absent>
+                  )}
+                </Marker>
+                <Marker term="Record" right>
+                  {score.record.kind === 'record' ? (
+                    <InlineValue
+                      // « e1RM » ne tient pas avec la position : la valeur seule,
+                      // « r. eff. » à 0 kg.
+                      text={score.record.label === 'e1RM' ? score.record.value : `${score.record.value} r. eff.`}
+                      standing={score.record.standing}
+                    />
+                  ) : (
+                    <Absent>{score.record.word}</Absent>
+                  )}
+                </Marker>
+              </>
             ) : (
-              <span className="text-[15px] text-muted">Cette série</span>
-            )}
-            <LiveMeasure live={score.live} onWord={openWords} />
-          </div>
-          <dl className="mt-2 grid grid-cols-2">
+              <>
             <Marker term="Dernière fois">
               {score.last.kind === 'set' ? (
                 <>
@@ -534,18 +575,22 @@ export function ExerciseCapture({
                 <Absent>{score.record.word}</Absent>
               )}
             </Marker>
+              </>
+            )}
           </dl>
         </section>
 
-        {/* Le surplus de hauteur : les plaques restent au-dessus du pied, dans la zone du pouce. */}
+        {/* Le surplus que la plaque du poids ne prend pas, à parts égales avec
+            les espaces du haut : les plaques restent au-dessus du pied. */}
         <Air min={airMin} />
 
         {/* Trois plaques, séparées par le fond : entre deux zones tactiles
             voisines, 4 + écart + 4 px de rien (16 px au moins). */}
         <div className="flex flex-col" style={{ gap: tight ? 8 : compact ? 10 : 14 }}>
-          <div data-plate="poids" className={`${PLATE} pb-1.5 ${tight ? 'pt-2' : 'pt-3'}`}>
+          <div data-plate="poids" className={`${PLATE} relative pb-1.5 ${tight ? 'pt-2' : 'pt-3'}`}>
             <WeightReadout value={weightKg} kg="bloc" size={weightSize} onChange={(kg) => setWeightKg(roundWeightKg(kg))} />
-            <div className={tight ? 'mt-1' : 'mt-2'}>
+            <LiveMeasure live={score.live} onWord={openWords} corner={tight} />
+            <div className={tight ? 'mt-1' : 'mt-0.5'}>
               <Ruler
                 key={stepKg}
                 label="Poids"
@@ -597,8 +642,9 @@ export function ExerciseCapture({
       </div>
 
       {/* Au-dessus du pied : 8 px au moins, donc 16 px de rien entre la rangée
-          RIR et les liens du pied (marge de plaque et du pied comprises). */}
-      <Air min={8} max={12} />
+          RIR et les liens du pied (marge de plaque et du pied comprises). Hors
+          de la mesure de la place libre (`fixed`). */}
+      <Air min={8} max={12} fixed />
 
       {editId !== null && progress.setIds.includes(editId) && (
         <SetEditSheet
@@ -656,32 +702,58 @@ export function ExerciseCapture({
  *  src/index.css). Aucun rayon en dur ; la règle est rognée aux coins. */
 const PLATE = 'overflow-hidden rounded-plate bg-surface mx-(--plate-inset)';
 
-/** Air entre deux groupes de l'instrument : un plancher, puis une part de la
- *  hauteur libre, plafonnée ou non. Aucune animation : la répartition suit la
- *  hauteur de l'écran, pas les gestes. */
-function Air({ min, max }: { min: number; max?: number }) {
-  return <div aria-hidden style={{ flex: '1 0 0px', minHeight: min, maxHeight: max }} />;
+/** Air entre deux groupes de l'instrument : un plancher, puis une part égale de
+ *  la hauteur libre, plafonnée ou non. Aucune animation : la répartition suit la
+ *  hauteur de l'écran, pas les gestes. `data-air` : compté dans la place libre
+ *  que mesure la croissance du poids (sauf `fixed`). */
+function Air({ min, max, fixed = false }: { min: number; max?: number; fixed?: boolean }) {
+  return <div aria-hidden data-air={fixed ? undefined : ''} style={{ flex: '1 0 0px', minHeight: min, maxHeight: max }} />;
 }
 
-/** « e1RM 220 » à droite de « Cette série » : la mesure du brouillon, en direct.
- *  Le mot « e1RM » se touche et ouvre sa définition ; « reps eff. » (0 kg) non. */
-function LiveMeasure({ live, onWord }: { live: DraftScore['live']; onWord: () => void }) {
+/** « e1RM 217 » sous le poids, petit et gris : la mesure du brouillon, en
+ *  direct, lisible sans voler la vedette au poids. Le mot « e1RM » se touche et
+ *  ouvre sa définition (cible de 44 px sans hauteur de plus) ; « reps eff. »
+ *  (0 kg) non. Écran très bas : dans le coin haut droit de la plaque, en deux
+ *  lignes, sans hauteur de plus. */
+function LiveMeasure({ live, onWord, corner }: { live: DraftScore['live']; onWord: () => void; corner: boolean }) {
   return (
-    <p aria-live="polite" className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+    <p
+      aria-live="polite"
+      className={
+        corner
+          ? 'absolute right-2 top-2 flex flex-col items-end whitespace-nowrap leading-tight'
+          : 'flex h-5 items-center justify-center gap-1.5 whitespace-nowrap'
+      }
+    >
       {live?.label === 'reps eff.' ? (
-        <span className="text-[15px] text-muted">reps eff.</span>
+        <span className="text-[13px] text-muted">reps eff.</span>
       ) : (
         <button
           type="button"
           onClick={onWord}
           aria-label="e1RM, ce que ça veut dire"
-          className="-my-2 min-h-11 px-1 text-[15px] text-muted underline decoration-dim decoration-1 underline-offset-[3px] active:opacity-70"
+          className="-my-3 min-h-11 px-1 text-[13px] text-muted underline decoration-dim decoration-1 underline-offset-[3px] active:opacity-70"
         >
           e1RM
         </button>
       )}
-      <span className="tnum text-[22px] font-medium leading-none tracking-[-0.01em] text-ink">{live ? live.value : '·'}</span>
+      <span className="tnum text-[15px] font-medium text-muted">{live ? live.value : '·'}</span>
     </p>
+  );
+}
+
+/** Écran très bas : la valeur et la position du brouillon sur une ligne. */
+function InlineValue({ text, standing }: { text: string; standing: Standing | null }) {
+  return (
+    <dd className="mt-0.5 flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[14px]">
+      <span className="tnum truncate font-medium text-ink">{text}</span>
+      {standing && (
+        <span className={`inline-flex flex-none items-center gap-1 ${TONE[standing.v]}`}>
+          <Sign v={standing.v} size={9} />
+          {standing.gap ? <span className="tnum font-medium">{standing.gap}</span> : standing.v === 'eq' ? 'égal' : null}
+        </span>
+      )}
+    </dd>
   );
 }
 

@@ -5,8 +5,9 @@
 // l'aiguille de la règle, avec ou sans virgule (80 comme 82,5 ou 126,25) ;
 // « kg » s'accroche à sa droite, sur sa ligne de base, sans compter dans le
 // centrage. Une valeur longue réduit sa taille juste ce qu'il faut pour ne
-// toucher ni le bord ni « kg » (mesurée par ResizeObserver sur une copie
-// invisible à 72 px). Le saut entre 80 et 82,5 est voulu.
+// toucher ni le bord ni « kg » (une copie invisible à la taille de base, mesurée
+// avant le premier affichage, puis par ResizeObserver). Le saut entre 80 et
+// 82,5 est voulu.
 //
 // BLOC (`kg="bloc"`, instrument de la Salle, variante A4 validée le 25/11) :
 // « 140 kg » forme UN bloc, centré en entier sur l'aiguille ; « kg » suit le
@@ -92,11 +93,18 @@ export function WeightReadout({
     const p = probe.current;
     if (!b || !p || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
+      // Boîte sans largeur (feuille pas encore ouverte, écran caché) : rien à
+      // mesurer, la taille de base reste ; le ResizeObserver mesurera à l'ouverture.
+      if (b.clientWidth === 0) return;
       const room = b.clientWidth - 2 * GUTTER - kgRoom;
       const natural = p.getBoundingClientRect().width;
       const size = natural > room ? Math.max(32, Math.floor((base * room) / natural)) : base;
       setFit({ size, width: Math.ceil((natural * size) / base) + 4 });
     };
+    // Mesurée tout de suite, avant que l'écran soit peint : une taille de base
+    // qui change (plaque du poids agrandie, weight-growth.ts) ne montre jamais
+    // l'ancienne taille, même une image.
+    measure();
     // La copie change de taille avec le texte, la boîte avec l'écran.
     const ro = new ResizeObserver(measure);
     ro.observe(b);

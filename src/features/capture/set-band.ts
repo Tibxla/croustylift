@@ -23,6 +23,21 @@
 //   Un RIR de 10 (83,5 px) se rogne en « … » jusqu'à 393 px depuis la pastille
 //   ajustée du 25/11 au soir (il tenait à 393 avant) ; il tient à 414.
 //
+// LES CASES S'ÉTALENT QUAND ELLES TIENNENT TOUTES (retour de l'utilisateur du
+// 29/11 : « 1 G » et « 1 D » calées à gauche laissaient la moitié de la ligne
+// vide). La bande montre quatre cases entières, trois sous 360 px. Avec moins de
+// cases que de colonnes, elles se partagent toute la largeur (`bandFit`) ;
+// trois cases sous 360 px remplissent déjà leurs trois colonnes, quatre dès
+// 360 px aussi (deux séries en unilatéral). Au-delà, rien ne change : largeur
+// fixe, la bande défile.
+//
+// LE POIDS EN ENTIER QUAND IL TIENT (même retour, étendu à l'unilatéral) :
+// chaque case écrit « 171,25×8 R1 » si cette ligne tient dans SA largeur
+// (`bandWholeFits`, mesurée dans la case avant l'affichage, SetBand.tsx), et ne
+// garde les quatre chiffres que sinon. Une case étalée (140 px au moins à deux
+// cases, 106 à trois dès 360 px) loge toujours le poids entier ; une case de
+// 88 px (quatre colonnes à 393) le loge à 8 reps, pas toujours à 12.
+//
 // LES CASES. Bilatéral : une case par série prévue (borne haute du plan), plus la
 // série en cours si on la dépasse. Unilatéral : une case par CÔTÉ (« 2 G »,
 // « 2 D »), rangées par série puis gauche, droite (`pairSidesByOrder`), quel que
@@ -52,6 +67,17 @@ export interface BandCell {
 
 type Values = Pick<PerformedSet, 'weightKg' | 'reps' | 'rir'>;
 
+/** Fin du texte d'une case : 7 px avant son bord droit, le jeu de la pastille
+ *  (4 px) et l'écart minimal avec elle (3 px). */
+export const BAND_TEXT_END = 7;
+
+/** La ligne au poids entier, large de `wholeWidth` px, tient-elle dans une case
+ *  de `cellWidth` px (7 px gardés à la fin) ? Une case pas encore mesurée (0)
+ *  garde les quatre chiffres. */
+export function bandWholeFits(wholeWidth: number, cellWidth: number): boolean {
+  return cellWidth > 0 && wholeWidth <= cellWidth - BAND_TEXT_END;
+}
+
 /** Chiffres du poids dans la bande, partie entière et décimales comprises. */
 export const BAND_DIGITS = 4;
 
@@ -67,9 +93,41 @@ export function bandWeight(kg: number): string {
 }
 
 /** Les deux parts de la ligne : la charge (« 171,2×8 », poids en quatre
- *  chiffres au plus) et le RIR (« R1 »), que la case écrit en gris. */
-export function bandParts({ weightKg, reps, rir }: Values): { load: string; rir: string } {
-  return { load: `${bandWeight(weightKg)}×${reps}`, rir: `R${rir}` };
+ *  chiffres au plus ; en entier, « 171,25×8 », dans une case étalée) et le RIR
+ *  (« R1 »), que la case écrit en gris. */
+export function bandParts({ weightKg, reps, rir }: Values, { fullWeight = false }: { fullWeight?: boolean } = {}): { load: string; rir: string } {
+  return { load: `${fullWeight ? formatWeight(weightKg) : bandWeight(weightKg)}×${reps}`, rir: `R${rir}` };
+}
+
+/**
+ * Comment la bande pose ses `count` cases :
+ *   - `spread` : une ou deux cases, étalées sur toute la largeur, poids entier ;
+ *   - `spread-wide` : trois cases, étalées dès 360 px (quatre colonnes), poids
+ *     entier ; sous 360 px, elles remplissent déjà les trois colonnes et gardent
+ *     la largeur fixe et le poids en quatre chiffres ;
+ *   - `scroll` : quatre cases et plus, largeur fixe, la bande défile.
+ */
+export type BandFit = 'spread' | 'spread-wide' | 'scroll';
+
+export function bandFit(count: number): BandFit {
+  if (count <= 2) return 'spread';
+  return count === 3 ? 'spread-wide' : 'scroll';
+}
+
+/**
+ * Quand la pastille de la série en cours prend toute sa colonne, comme le trait
+ * des autres cases (retour du 29/11 : « 1 D » paraissait plus étroite que
+ * « 1 G ») : quand la bande montre TOUTES ses cases, sans défiler. Quatre
+ * colonnes dès 360 px, trois en dessous :
+ *   - `always` : trois cases ou moins, toutes visibles à toute largeur ;
+ *   - `wide` : quatre cases (deux séries unilatérales, quatre bilatérales),
+ *     toutes visibles dès 360 px ; en dessous la bande défile ;
+ *   - `never` : cinq cases et plus, la bande défile, la pastille épouse son
+ *     contenu.
+ */
+export function bandPillFill(count: number): 'always' | 'wide' | 'never' {
+  if (count <= 3) return 'always';
+  return count === 4 ? 'wide' : 'never';
 }
 
 /** La ligne entière, « 171,2×8 R1 » (espace fine). */

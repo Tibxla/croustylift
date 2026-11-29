@@ -5,10 +5,13 @@
 //     règle de 48 px, air de 10 px ;
 //   - très bas (hauteur ≤ 700 px, ex. iPhone SE en écran d'accueil, 375×667) :
 //     `useCompactTight`, en plus du premier. Poids à 48 px, règle et rangées de
-//     44 px, air de 6 px, et plus d'index des exos : sans cela, la variante A4
-//     passait 15 px sous le pied (mesuré le 25/11, barre d'état de 20 px et
-//     ancienne marge de navigation de 14 px comprises ; cette marge est à 0
-//     depuis que la navigation est collée sous la barre d'état).
+//     44 px, air de 6 px ; dans l'instrument, la position du brouillon monte sur
+//     la ligne de sa valeur et la mesure de la série passe dans le coin de la
+//     plaque du poids (ExerciseCapture.tsx). Sans cela, la variante A4 passait
+//     15 px sous le pied (mesuré le 25/11, barre d'état de 20 px et ancienne
+//     marge de navigation de 14 px comprises ; cette marge est à 0 depuis que la
+//     navigation est collée sous la barre d'état). La frise des exos, qui
+//     disparaissait ici, n'existe plus depuis D1g (29/11).
 import { useSyncExternalStore } from 'react';
 
 const QUERY = '(max-height: 800px)';

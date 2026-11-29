@@ -81,7 +81,7 @@ const record = (weightKg: number, reps: number, rir: number): PersonalRecord => 
   bestWeightReps: { weightKg, reps },
 });
 
-describe('draftScore : « Cette série », « Dernière fois », « Record »', () => {
+describe('draftScore : la mesure du brouillon, « Dernière fois », « Record »', () => {
   const draft = { weightKg: 173.75, reps: 8, rir: 1 };
 
   it('avec une Référence et un record : la mesure en direct et deux positions', () => {
