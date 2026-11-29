@@ -32,8 +32,10 @@ const EDGE_FADE = 'linear-gradient(to right, transparent 0, #000 28px, #000 calc
  *
  *  HAUTEUR. Les graduations et l'aiguille ont leur longueur de base jusqu'à
  *  62 px de règle (48 en `compact`) ; plus haute (la plaque du poids de la
- *  Salle quand l'écran a de la place, weight-growth.ts), elles s'allongent
- *  d'autant, pour ne pas flotter dans un ruban vide. */
+ *  Salle quand l'écran a de la place, weight-growth.ts), elles s'allongent dans
+ *  la proportion de la hauteur gagnée par la zone des graduations (la règle
+ *  moins la place de ses étiquettes), pour ne pas laisser un ruban vide sous les
+ *  étiquettes. Les autres règles (62 px ou moins) ne changent pas. */
 export function Ruler({
   steps,
   onChange,
@@ -69,7 +71,9 @@ export function Ruler({
   compact?: boolean;
 }) {
   const baseTick = compact ? { major: 22, mid: 13, minor: 8, needle: 27, gap: 'mt-1' } : { major: 30, mid: 18, minor: 11, needle: 36, gap: 'mt-2' };
-  const stretch = Math.max(1, height / (compact ? 48 : 62));
+  // Zone des graduations : la règle moins ses étiquettes (écart et ligne de 18 px).
+  const labels = compact ? 22 : 28;
+  const stretch = Math.max(1, (height - labels) / ((compact ? 48 : 62) - labels));
   const tick =
     stretch === 1
       ? baseTick
