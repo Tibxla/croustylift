@@ -96,14 +96,15 @@ describe('SetBand', () => {
     expect(pill(uni)).toContain('w-full');
   });
 
-  it('trois cases : pastille pleine colonne dès 360 px, ajustée à son contenu en dessous (cases fixes)', () => {
-    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 3);
-    const cls = (/<div class="([^"]*rounded-cell bg-surface[^"]*)"/.exec(html)?.[1] ?? '').split(' ');
-    expect(cls).toEqual(expect.arrayContaining(['w-fit', 'min-[360px]:w-full']));
+  it('trois cases : pastille pleine colonne à toute largeur ; quatre : dès 360 px, ajustée à son contenu en dessous (la bande défile)', () => {
+    const three = (/<div class="([^"]*rounded-cell bg-surface[^"]*)"/.exec(render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 3))?.[1] ?? '').split(' ');
+    expect(three).toContain('w-full');
+    const four = (/<div class="([^"]*rounded-cell bg-surface[^"]*)"/.exec(render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 4))?.[1] ?? '').split(' ');
+    expect(four).toEqual(expect.arrayContaining(['w-fit', 'min-[360px]:w-full']));
   });
 
-  it('quatre cases et plus (la bande défile) : la pastille épouse son contenu, comme avant', () => {
-    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 4);
+  it('cinq cases et plus (la bande défile) : la pastille épouse son contenu, comme avant', () => {
+    const html = render([{ order: 1, weightKg: 171.25, reps: 8, rir: 1 }], false, null, 5);
     const cls = (/<div class="([^"]*rounded-cell bg-surface[^"]*)"/.exec(html)?.[1] ?? '').split(' ');
     expect(cls).toContain('w-fit');
     expect(cls.some((c) => c.includes('w-full'))).toBe(false);

@@ -46,10 +46,11 @@
 // déborde de 4 px à gauche de la case, sans rien pousser, et s'arrête au plus
 // 3 px avant la fin de la case. Il reste donc au moins 3 px entre elle et le
 // texte de chaque voisine, valeur rognée comprise. Avant le 25/11 au soir, elle
-// remplissait la case jusqu'au bord droit et touchait la case suivante. Bande
-// ÉTALÉE (retour du 29/11 : « 1 D » paraissait plus étroite que « 1 G ») : la
-// pastille prend toute sa colonne, de 4 px avant la case à 4 px avant sa fin,
-// et son trait épais court exactement comme le trait d'une case loggée (du
+// remplissait la case jusqu'au bord droit et touchait la case suivante. Quand la
+// bande montre TOUTES ses cases (trois ou moins, quatre dès 360 px ;
+// `bandPillFill`, retour du 29/11 : « 1 D » paraissait plus étroite que « 1 G »),
+// la pastille prend toute sa colonne, de 4 px avant la case à 4 px avant sa
+// fin, et son trait épais court exactement comme le trait d'une case loggée (du
 // début de la case à 8 px de sa fin) : toutes les cases ont la même largeur
 // visible. Bande qui défile : la pastille épouse son contenu, comme ci-dessus. Une case
 // loggée se touche : elle ouvre la feuille de correction de CETTE ligne
@@ -62,7 +63,7 @@ import { flushSync } from 'react-dom';
 import type { PerformedSet } from '../../domain/types';
 import { Sign, TONE } from '../../ui';
 import { badgeStatus, type SetBadge } from './set-badges';
-import { bandCellName, bandFirstShown, bandFit, bandParts, bandWholeFits, type BandCell } from './set-band';
+import { bandCellName, bandFirstShown, bandFit, bandParts, bandPillFill, bandWholeFits, type BandCell } from './set-band';
 
 type Draft = Pick<PerformedSet, 'weightKg' | 'reps' | 'rir'>;
 
@@ -97,6 +98,7 @@ export function SetBand({
   const band = useRef<HTMLOListElement>(null);
   const current = cells.findIndex((c) => c.state === 'current');
   const fit = bandFit(cells.length);
+  const pillFill = bandPillFill(cells.length);
 
   // Cases qui écrivent le poids en entier (par `key`). Avant la mesure : les
   // cases étalées de une ou deux colonnes, où il tient toujours.
@@ -229,12 +231,13 @@ export function SetBand({
             ) : c.state === 'current' ? (
               // Jeu de 4 px de chaque côté. Bande qui défile : largeur plafonnée à
               // la case + 1 px, soit un bord droit 3 px avant la fin de la case ;
-              // étalée : toute la colonne, bord droit 4 px avant sa fin.
+              // toutes les cases visibles : toute la colonne, bord droit 4 px
+              // avant sa fin.
               <div
                 className={`relative -ml-1 rounded-cell bg-surface px-1 pb-1.5 ${
-                  fit === 'spread'
+                  pillFill === 'always'
                     ? 'w-full'
-                    : fit === 'spread-wide'
+                    : pillFill === 'wide'
                       ? 'w-fit max-w-[calc(100%+1px)] min-[360px]:w-full min-[360px]:max-w-none'
                       : 'w-fit max-w-[calc(100%+1px)]'
                 }`}

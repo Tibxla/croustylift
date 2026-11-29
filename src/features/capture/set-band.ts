@@ -114,6 +114,22 @@ export function bandFit(count: number): BandFit {
   return count === 3 ? 'spread-wide' : 'scroll';
 }
 
+/**
+ * Quand la pastille de la série en cours prend toute sa colonne, comme le trait
+ * des autres cases (retour du 29/11 : « 1 D » paraissait plus étroite que
+ * « 1 G ») : quand la bande montre TOUTES ses cases, sans défiler. Quatre
+ * colonnes dès 360 px, trois en dessous :
+ *   - `always` : trois cases ou moins, toutes visibles à toute largeur ;
+ *   - `wide` : quatre cases (deux séries unilatérales, quatre bilatérales),
+ *     toutes visibles dès 360 px ; en dessous la bande défile ;
+ *   - `never` : cinq cases et plus, la bande défile, la pastille épouse son
+ *     contenu.
+ */
+export function bandPillFill(count: number): 'always' | 'wide' | 'never' {
+  if (count <= 3) return 'always';
+  return count === 4 ? 'wide' : 'never';
+}
+
 /** La ligne entière, « 171,2×8 R1 » (espace fine). */
 export function bandValue(values: Values): string {
   const { load, rir } = bandParts(values);

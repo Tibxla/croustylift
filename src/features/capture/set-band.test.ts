@@ -3,7 +3,7 @@
 // chiffres au plus, RIR).
 import { describe, expect, it } from 'vitest';
 import type { PerformedSet } from '../../domain/types';
-import { BAND_DIGITS, BAND_TEXT_END, bandCells, bandFirstShown, bandFit, bandName, bandParts, bandValue, bandWeight, bandWholeFits } from './set-band';
+import { BAND_DIGITS, BAND_TEXT_END, bandCells, bandFirstShown, bandFit, bandName, bandParts, bandPillFill, bandValue, bandWeight, bandWholeFits } from './set-band';
 
 describe('bandWeight : quatre chiffres au plus, décimales tronquées au-delà', () => {
   it('la limite est de quatre chiffres', () => {
@@ -76,6 +76,23 @@ describe('bandWholeFits : le poids entier quand sa ligne tient dans la case', ()
 
   it('une case sans largeur (pas encore mesurée) ne prend jamais le poids entier', () => {
     expect(bandWholeFits(10, 0)).toBe(false);
+  });
+});
+
+describe('bandPillFill : la pastille de la série en cours prend sa colonne quand la bande montre toutes ses cases', () => {
+  it('trois cases ou moins : toutes visibles à toute largeur (trois colonnes sous 360 px)', () => {
+    expect(bandPillFill(1)).toBe('always');
+    expect(bandPillFill(2)).toBe('always');
+    expect(bandPillFill(3)).toBe('always');
+  });
+
+  it('quatre cases (deux séries unilatérales, quatre bilatérales) : toutes visibles dès 360 px, la bande défile en dessous', () => {
+    expect(bandPillFill(4)).toBe('wide');
+  });
+
+  it('cinq cases et plus : la bande défile, la pastille épouse son contenu', () => {
+    expect(bandPillFill(5)).toBe('never');
+    expect(bandPillFill(6)).toBe('never');
   });
 });
 
