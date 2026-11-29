@@ -93,6 +93,9 @@ export function WeightReadout({
     const p = probe.current;
     if (!b || !p || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
+      // Boîte sans largeur (feuille pas encore ouverte, écran caché) : rien à
+      // mesurer, la taille de base reste ; le ResizeObserver mesurera à l'ouverture.
+      if (b.clientWidth === 0) return;
       const room = b.clientWidth - 2 * GUTTER - kgRoom;
       const natural = p.getBoundingClientRect().width;
       const size = natural > room ? Math.max(32, Math.floor((base * room) / natural)) : base;
