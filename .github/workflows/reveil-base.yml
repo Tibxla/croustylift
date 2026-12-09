@@ -1,0 +1,41 @@
+# Réveil quotidien de la base Supabase. Un projet de l'offre gratuite est mis en
+# pause après 7 jours avec trop peu de requêtes à la base
+# (https://supabase.com/docs/guides/platform/free-project-pausing) : une semaine
+# sans séance suffirait. Une fois par jour, une lecture légère par l'API REST
+# (clé publishable, publique ; RLS rend une liste vide, mais Postgres exécute la
+# requête) compte comme activité.
+#
+# Si la base est déjà en pause ou injoignable, la requête échoue, le job aussi,
+# et GitHub prévient par mail : c'est l'alerte. Relance : tableau de bord
+# Supabase, « Resume project » (données et configuration gardées).
+#
+# Limite connue : GitHub désactive les tâches planifiées d'un dépôt public sans
+# activité (commit) depuis 60 jours, et prévient par mail avant. La réactiver :
+# onglet Actions, « Réveil de la base », « Enable workflow ».
+name: Réveil de la base
+
+on:
+  schedule:
+    # Tous les jours à 5 h 23 UTC (minute décalée de l'heure pile, moins chargée).
+    - cron: '23 5 * * *'
+  # Lancement à la main, pour tester.
+  workflow_dispatch:
+
+# Aucun accès au dépôt : le job ne fait qu'une requête HTTP.
+permissions: {}
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Lecture légère de la base
+        env:
+          # Valeurs PUBLIQUES (embarquées dans le bundle), variables GitHub du dépôt.
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 --retry 3 --retry-delay 20 \
+            "$SUPABASE_URL/rest/v1/exercises?select=id&limit=1" -H "apikey: $SUPABASE_KEY")
+          echo "Réponse de la base : $code"
+          test "$code" = 200
